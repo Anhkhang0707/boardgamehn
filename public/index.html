@@ -641,7 +641,21 @@
     </div>
   </div>
 
-  <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js"></script>
+  <script>
+    (function () {
+      var backendOrigin = window.location.hostname.endsWith('.pages.dev')
+        ? 'https://boardgamehn-production.up.railway.app'
+        : '';
+      window.__API_BASE__ = backendOrigin;
+      var ioScript = document.createElement('script');
+      ioScript.src = backendOrigin + '/socket.io/socket.io.js';
+      ioScript.onload = function () {
+        var appScript = document.createElement('script');
+        appScript.src = '/app.js';
+        document.body.appendChild(appScript);
+      };
+      document.body.appendChild(ioScript);
+    })();
+  </script>
 </body>
 </html>

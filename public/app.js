@@ -1,4 +1,13 @@
-const socket = io();
+const API_BASE =
+  typeof window.__API_BASE__ === 'string'
+    ? window.__API_BASE__
+    : window.location.hostname.endsWith('.pages.dev')
+      ? 'https://boardgamehn-production.up.railway.app'
+      : '';
+
+const apiUrl = (path) => `${API_BASE}${path}`;
+
+const socket = API_BASE ? io(API_BASE) : io();
 
 const STORAGE_KEY = 'boardgamehn_session_v1';
 
@@ -49,7 +58,7 @@ function clearSession() {
 
 // Khởi tạo metadata vai trò từ server
 async function fetchMeta() {
-  const res = await fetch('/api/meta');
+  const res = await fetch(apiUrl('/api/meta'));
   meta = await res.json();
   renderPresets();
 }
@@ -236,7 +245,7 @@ $('form-create-gm').addEventListener('submit', async (e) => {
   if (!gmName) return;
 
   try {
-    const resp = await fetch('/api/rooms', {
+    const resp = await fetch(apiUrl('/api/rooms'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ gmName, gmPin, gameType }),
@@ -1039,7 +1048,7 @@ function renderPublicRooms(rooms) {
 
 async function fetchRooms() {
   try {
-    const res = await fetch('/api/rooms');
+    const res = await fetch(apiUrl('/api/rooms'));
     const data = await res.json();
     if (Array.isArray(data.rooms)) {
       cachedRooms = data.rooms;
@@ -1163,7 +1172,7 @@ bindHoldPeek(mobileBottomBtn);
 $('btn-gm-qr').addEventListener('click', () => {
   if (!currentState) return;
   const inviteUrl = `${window.location.origin}/?room=${currentState.code}`;
-  $('qr-image').src = `/api/qr?text=${encodeURIComponent(inviteUrl)}`;
+  $('qr-image').src = apiUrl(`/api/qr?text=${encodeURIComponent(inviteUrl)}`);
   $('qr-room-code').textContent = currentState.code;
   $('qr-modal').classList.remove('hidden');
 });
@@ -1267,7 +1276,7 @@ $('guide-edit-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const password = $('admin-password-input').value;
   try {
-    const resp = await fetch(`/api/guides/${activeGuideMode}`, {
+    const resp = await fetch(apiUrl(`/api/guides/${activeGuideMode}`), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
