@@ -2,6 +2,7 @@ const path = require('path');
 const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
+const QRCode = require('qrcode');
 const {
   GAME_MODES,
   ROLES,
@@ -66,6 +67,24 @@ app.put('/api/guides/:gameType', (req, res) => {
   const guides = loadGuides();
   io.emit('guides:updated', guides);
   res.json({ ok: true, guide: result.guide, guides });
+});
+
+// Tạo mã QR dạng SVG cho link mời vào phòng
+app.get('/api/qr', async (req, res) => {
+  const text = String(req.query.text || '').trim().slice(0, 300);
+  if (!text) return res.status(400).send('Missing text');
+  try {
+    const svg = await QRCode.toString(text, {
+      type: 'svg',
+      margin: 2,
+      width: 220,
+      color: { dark: '#11141a', light: '#ede8df' },
+    });
+    res.setHeader('Content-Type', 'image/svg+xml');
+    res.send(svg);
+  } catch {
+    res.status(500).send('QR error');
+  }
 });
 
 // Lấy danh sách tất cả các phòng đang mở
@@ -229,6 +248,18 @@ io.on('connection', (socket) => {
     if (!room) return ack?.({ error: 'Phòng không tồn tại.' });
 
     const res = gm.nextPhase(room);
+    if (res.error) return ack?.({ error: res.error });
+    ack?.({ ok: true });
+    broadcastRoomState(room);
+  });
+
+  socket.on('gm:set_timer', ({ seconds } = {}, ack) => {
+    const { roomCode, role } = socket.data || {};
+    if (role !== 'gm') return ack?.({ error: 'Chỉ Quản trò mới có quyền này.' });
+    const room = gm.getRoom(roomCode);
+    if (!room) return ack?.({ error: 'Phòng không tồn tại.' });
+
+    const res = gm.setTimer(room, seconds);
     if (res.error) return ack?.({ error: res.error });
     ack?.({ ok: true });
     broadcastRoomState(room);

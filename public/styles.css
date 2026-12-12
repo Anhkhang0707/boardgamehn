@@ -1449,6 +1449,154 @@ p {
   align-items: flex-end;
 }
 
+/* Chuyển sắc nền tự động theo pha Đêm / Ngày */
+.ambient-glow {
+  transition: background 0.6s ease;
+}
+
+body[data-phase="night"] .ambient-glow {
+  background:
+    radial-gradient(circle at 80% 10%, rgba(99, 102, 241, 0.16), transparent 44%),
+    radial-gradient(circle at 18% 85%, rgba(200, 62, 55, 0.12), transparent 45%);
+}
+
+body[data-phase="day"] .ambient-glow {
+  background:
+    radial-gradient(circle at 75% 12%, rgba(234, 179, 8, 0.16), transparent 46%),
+    radial-gradient(circle at 20% 82%, rgba(212, 163, 89, 0.12), transparent 48%);
+}
+
+/* Màu nhận diện riêng cho từng chế độ game */
+.game-tile[data-mode="werewolf_classic"].active-game {
+  border-color: rgba(200, 62, 55, 0.85);
+  background: linear-gradient(180deg, rgba(200, 62, 55, 0.16), var(--surface));
+}
+.game-tile[data-mode="werewolf_onenight"].active-game {
+  border-color: rgba(139, 92, 246, 0.85);
+  background: linear-gradient(180deg, rgba(139, 92, 246, 0.16), var(--surface));
+}
+.game-tile[data-mode="werewolf_twofaces"].active-game {
+  border-color: rgba(20, 184, 166, 0.85);
+  background: linear-gradient(180deg, rgba(20, 184, 166, 0.15), var(--surface));
+}
+.game-tile[data-mode="avalon"].active-game {
+  border-color: rgba(212, 163, 89, 0.9);
+  background: linear-gradient(180deg, rgba(212, 163, 89, 0.16), var(--surface));
+}
+.game-tile[data-mode="undercover"].active-game {
+  border-color: rgba(245, 158, 11, 0.85);
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.15), var(--surface));
+}
+
+/* Mobile Entry Tabs */
+.mobile-entry-tabs {
+  display: none;
+  grid-template-columns: 1fr 1fr;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 4px;
+  margin-bottom: 14px;
+}
+
+/* Bộ lọc danh sách phòng công khai */
+.room-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.inline-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--gold);
+}
+
+/* Gợi ý trạng thái bắt đầu & Đồng hồ thảo luận */
+.start-hint {
+  font-size: 0.86rem;
+  color: #f3c87b;
+}
+
+.start-hint.ready {
+  color: #5fd39f;
+}
+
+.timer-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: rgba(212, 163, 89, 0.16);
+  color: var(--gold);
+  border: 1px solid rgba(212, 163, 89, 0.45);
+}
+
+.timer-pill.expired {
+  background: var(--danger-bg);
+  color: #ff8e88;
+  border-color: rgba(200, 62, 55, 0.6);
+}
+
+.timer-controls {
+  display: inline-flex;
+  gap: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 3px;
+}
+
+.timer-controls .btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  box-shadow: none;
+}
+
+/* QR Modal */
+.qr-modal-card {
+  max-width: 390px;
+}
+
+.qr-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding-top: 8px;
+}
+
+.qr-body img {
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #ede8df;
+}
+
+.qr-code-text {
+  font-size: 1.35rem;
+  letter-spacing: 0.14em;
+  color: var(--gold);
+}
+
+/* Mobile Bottom Action Bar */
+.mobile-bottom-bar {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition-duration: 0.01ms !important;
@@ -1459,10 +1607,31 @@ p {
   .two-col-inputs {
     grid-template-columns: 1fr;
   }
+  .mobile-entry-tabs {
+    display: grid;
+  }
+  .entry-panel.mobile-entry-hidden {
+    display: none;
+  }
   .entry-grid,
   .gm-grid,
   .player-lobby-grid,
   .player-playing-grid {
     grid-template-columns: 1fr;
+  }
+  .mobile-bottom-bar:not(.hidden) {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: rgba(15, 17, 21, 0.92);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid var(--border);
+  }
+  #screen-player {
+    padding-bottom: 92px;
   }
 }

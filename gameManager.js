@@ -84,6 +84,7 @@ function createRoom({ gmName, gmPin, gameType = 'werewolf_classic' }) {
     quests: [null, null, null, null, null], // Dùng cho Avalon ('success' | 'fail' | null)
     undercoverPair: null, // Dùng cho Undercover: { civilian, undercover }
     customWords: null,
+    timerEndAt: null,
     players: [],
   };
 
@@ -276,6 +277,7 @@ function resetToLobby(room) {
   room.centerCards = [];
   room.quests = [null, null, null, null, null];
   room.undercoverPair = null;
+  room.timerEndAt = null;
   room.players.forEach((p) => {
     p.ready = false;
     p.alive = true;
@@ -313,6 +315,17 @@ function setQuestResult(room, index, result) {
     return { error: 'Kết quả nhiệm vụ không hợp lệ.' };
   }
   room.quests[index] = result;
+  return { ok: true };
+}
+
+function setTimer(room, seconds) {
+  if (room.status !== 'playing') return { error: 'Ván đấu chưa bắt đầu.' };
+  const sec = Number(seconds);
+  if (!Number.isFinite(sec) || sec <= 0) {
+    room.timerEndAt = null;
+  } else {
+    room.timerEndAt = Date.now() + Math.min(sec, 1800) * 1000;
+  }
   return { ok: true };
 }
 
@@ -394,6 +407,7 @@ function serializeRoomForGM(room) {
     status: room.status,
     phase: room.phase,
     dayCount: room.dayCount,
+    timerEndAt: room.timerEndAt,
     viewerRole: 'gm',
     gm: {
       name: room.gm.name,
@@ -432,6 +446,7 @@ function serializeRoomForPlayer(room, playerId) {
     status: room.status,
     phase: room.phase,
     dayCount: room.dayCount,
+    timerEndAt: room.timerEndAt,
     viewerRole: 'player',
     selfId: playerId,
     // Undercover: ẩn tên vai trò để người chơi tự suy luận qua từ khóa (trừ Mr. White không có từ)
@@ -471,6 +486,7 @@ module.exports = {
   toggleAlive,
   nextPhase,
   setQuestResult,
+  setTimer,
   kickPlayer,
   serializeRoomForGM,
   serializeRoomForPlayer,

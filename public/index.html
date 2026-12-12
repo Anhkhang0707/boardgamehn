@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BoardgameHN — Ma Sói</title>
+  <title>BoardgameHN — Sảnh Boardgame Trực Tuyến</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -14,7 +14,6 @@
 </head>
 <body>
   <div class="ambient-glow" aria-hidden="true"></div>
-
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <!-- MÀN HÌNH 1: SẢNH CHÍNH -->
@@ -29,10 +28,12 @@
       </div>
       <div class="header-actions">
         <button type="button" id="btn-open-guide-home" class="btn btn-secondary btn-sm">
-          📖 Cốt truyện &amp; Luật chơi
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>Cốt truyện &amp; Luật chơi</span>
         </button>
         <button type="button" id="btn-open-admin-home" class="btn btn-ghost btn-sm">
-          ⚙️ Admin
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Admin</span>
         </button>
       </div>
     </header>
@@ -42,7 +43,7 @@
         <h1>Đêm nay, ai là Ma Sói?</h1>
         <p>
           Tạo phòng trong vài giây, mời bạn bè vào bằng tên hiển thị mà không cần tài khoản hay Gmail.
-          Phân vai tự động, bảo mật thẻ bài và bảng điều hành riêng cho Quản trò.
+          Hỗ trợ Ma Sói Cổ Điển, Ma Sói 1 Đêm, Ma Sói 2 Mặt, Avalon và Undercover.
         </p>
       </div>
 
@@ -90,12 +91,17 @@
       </div>
     </section>
 
-    <section class="entry-grid">
+    <div class="mobile-entry-tabs" role="tablist" aria-label="Chọn vai trò vào sảnh">
+      <button type="button" class="seg-btn active" data-entry-tab="player">Vào phòng (Người chơi)</button>
+      <button type="button" class="seg-btn" data-entry-tab="gm">Tạo phòng (Quản trò)</button>
+    </div>
+
+    <section class="entry-grid" id="entry-grid">
       <!-- Khối Người chơi -->
-      <div class="panel entry-panel">
+      <div class="panel entry-panel" data-entry-panel="player">
         <div class="panel-header">
           <h2>Tham gia với tư cách Người chơi</h2>
-          <p>Chỉ cần nhập tên của bạn và mã phòng Ma Sói.</p>
+          <p>Chỉ cần nhập tên của bạn và chọn phòng từ danh sách bên dưới.</p>
         </div>
         <form id="form-join-player" class="stack-form">
           <label class="field">
@@ -114,7 +120,7 @@
             <input
               type="text"
               id="player-room-code"
-              placeholder="Ví dụ: WOLF84 (hoặc chọn từ danh sách bên dưới)"
+              placeholder="Ví dụ: WOLF84 (hoặc chọn bên dưới)"
               maxlength="8"
               required
               class="uppercase-input"
@@ -129,15 +135,15 @@
               maxlength="12"
             />
           </label>
-          <button type="submit" class="btn btn-primary btn-lg">Vào phòng Ma Sói</button>
+          <button type="submit" class="btn btn-primary btn-lg">Vào phòng chơi</button>
         </form>
       </div>
 
       <!-- Khối Quản trò -->
-      <div class="panel entry-panel gm-entry-panel">
+      <div class="panel entry-panel gm-entry-panel mobile-entry-hidden" data-entry-panel="gm">
         <div class="panel-header">
           <h2>Đăng nhập / Tạo phòng Quản trò</h2>
-          <p>Quản trò cài đặt vai trò, bắt đầu ván và biết toàn bộ danh sách phân vai.</p>
+          <p>Quản trò cài đặt vai trò, bắt đầu ván và điều phối bàn chơi.</p>
         </div>
 
         <div class="segmented" role="tablist">
@@ -209,9 +215,24 @@
       <div class="panel-header-row">
         <div>
           <h2>Danh sách phòng đang mở (<span id="public-rooms-count">0</span>)</h2>
-          <p>Người chơi có thể xem thông tin phòng, số người hiện tại, số người Quản trò đang set up và chọn vào phòng trực tiếp.</p>
+          <p>Xem nhanh số người hiện tại, số lượng Quản trò đang set up và trạng thái pass.</p>
         </div>
-        <button type="button" id="btn-refresh-rooms" class="btn btn-secondary btn-sm">Làm mới</button>
+        <button type="button" id="btn-refresh-rooms" class="btn btn-secondary btn-sm">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <span>Làm mới</span>
+        </button>
+      </div>
+      <div class="room-filter-bar">
+        <div class="filter-tabs" id="public-room-filters">
+          <button type="button" class="filter-btn active" data-room-filter="all">Tất cả</button>
+          <button type="button" class="filter-btn" data-room-filter="werewolf">Ma Sói</button>
+          <button type="button" class="filter-btn" data-room-filter="avalon">Avalon</button>
+          <button type="button" class="filter-btn" data-room-filter="undercover">Undercover</button>
+        </div>
+        <label class="inline-check">
+          <input type="checkbox" id="filter-open-only" />
+          <span>Chỉ phòng đang chờ &amp; không pass</span>
+        </label>
       </div>
       <div id="public-rooms-list" class="public-rooms-list"></div>
     </section>
@@ -226,8 +247,12 @@
         <div class="room-code-box" id="gm-copy-invite" title="Bấm để sao chép link mời người chơi">
           <span class="room-code-label">Mã phòng</span>
           <strong id="gm-room-code">------</strong>
-          <span class="copy-hint">Sao chép link mời</span>
+          <span class="copy-hint">Sao chép</span>
         </div>
+        <button type="button" id="btn-gm-qr" class="btn btn-secondary btn-sm" title="Hiện mã QR mời vào phòng">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM17 17h4v4h-4zM14 20h1"/></svg>
+          <span>Mã QR</span>
+        </button>
         <div class="pin-box">
           <span class="room-code-label">PIN Quản trò</span>
           <strong id="gm-room-pin">****</strong>
@@ -235,7 +260,10 @@
         </div>
       </div>
       <div class="room-topbar-right">
-        <button type="button" id="gm-guide-btn" class="btn btn-secondary btn-sm">📖 Luật chơi</button>
+        <button type="button" id="gm-guide-btn" class="btn btn-secondary btn-sm">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>Luật chơi</span>
+        </button>
         <span id="gm-display-name" class="user-badge"></span>
         <button type="button" id="gm-leave-btn" class="btn btn-ghost">Thoát</button>
       </div>
@@ -243,16 +271,6 @@
 
     <!-- Trạng thái Phòng chờ (Lobby) của Quản trò -->
     <section id="gm-lobby-section" class="gm-grid">
-      <div id="gm-undercover-box" class="panel hidden" style="margin-bottom: 20px;">
-        <div class="panel-header-row" style="margin-bottom: 0;">
-          <div>
-            <h2>Từ khóa ván Undercover</h2>
-            <p>Quản trò nắm từ khóa của cả 2 phe để điều hành vòng mô tả.</p>
-          </div>
-          <div id="gm-undercover-words" class="faction-stats"></div>
-        </div>
-      </div>
-
       <div class="panel">
         <div class="panel-header-row">
           <div>
@@ -265,7 +283,6 @@
         </div>
 
         <div class="presets-row" id="presets-row"></div>
-
         <div id="role-config-list" class="role-config-list"></div>
 
         <div id="ability-config-section" class="ability-config-section hidden">
@@ -309,6 +326,7 @@
               <strong id="gm-ready-count">0/0</strong>
             </div>
           </div>
+          <p id="gm-start-hint" class="start-hint"></p>
           <div class="start-actions">
             <button type="button" id="btn-start-game" class="btn btn-primary btn-lg">
               Bắt đầu &amp; Phân vai tự động
@@ -320,20 +338,10 @@
         </div>
       </div>
 
-      <div id="gm-undercover-box" class="panel hidden" style="margin-bottom: 20px;">
-        <div class="panel-header-row" style="margin-bottom: 0;">
-          <div>
-            <h2>Từ khóa ván Undercover</h2>
-            <p>Quản trò nắm từ khóa của cả 2 phe để điều hành vòng mô tả.</p>
-          </div>
-          <div id="gm-undercover-words" class="faction-stats"></div>
-        </div>
-      </div>
-
       <div class="panel">
         <div class="panel-header">
           <h2>Người chơi trong phòng (<span id="gm-lobby-player-count">0</span>)</h2>
-          <p>Chia sẻ mã phòng hoặc link mời để người chơi đăng ký tên và chọn Sẵn sàng.</p>
+          <p>Chia sẻ mã phòng, mã QR hoặc link mời để người chơi đăng ký tên và chọn Sẵn sàng.</p>
         </div>
         <ul id="gm-lobby-player-list" class="player-list"></ul>
       </div>
@@ -344,9 +352,16 @@
       <div class="panel gm-control-bar">
         <div class="phase-indicator">
           <span id="gm-phase-badge" class="phase-badge night">🌙 Đêm 1</span>
+          <span id="gm-timer-display" class="timer-pill hidden">00:00</span>
           <div class="faction-stats" id="gm-faction-stats"></div>
         </div>
         <div class="gm-control-actions">
+          <div class="timer-controls" role="group" aria-label="Đồng hồ thảo luận">
+            <button type="button" class="btn btn-ghost btn-sm" data-timer="60">1p</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-timer="180">3p</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-timer="300">5p</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-timer="0">Dừng</button>
+          </div>
           <button type="button" id="btn-next-phase" class="btn btn-gold">Chuyển sang Ngày 1</button>
           <button type="button" id="btn-toggle-hide-roles" class="btn btn-secondary">Ẩn vai trò</button>
           <button type="button" id="btn-reset-lobby" class="btn btn-ghost">Ván mới (Về phòng chờ)</button>
@@ -413,18 +428,6 @@
         </div>
       </div>
     </section>
-
-    <!-- Danh sách tất cả các phòng đang được tạo -->
-    <section class="panel rooms-directory-panel">
-      <div class="panel-header-row">
-        <div>
-          <h2>Danh sách phòng đang mở (<span id="public-rooms-count">0</span>)</h2>
-          <p>Người chơi có thể xem thông tin phòng, số người hiện tại, số người Quản trò đang set up và chọn vào phòng trực tiếp.</p>
-        </div>
-        <button type="button" id="btn-refresh-rooms" class="btn btn-secondary btn-sm">Làm mới</button>
-      </div>
-      <div id="public-rooms-list" class="public-rooms-list"></div>
-    </section>
   </main>
 
   <!-- MÀN HÌNH 3: PHÒNG NGƯỜI CHƠI -->
@@ -440,7 +443,10 @@
         <span class="gm-status-text">Quản trò: <strong id="player-gm-name">--</strong></span>
       </div>
       <div class="room-topbar-right">
-        <button type="button" id="player-guide-btn" class="btn btn-secondary btn-sm">📖 Luật chơi</button>
+        <button type="button" id="player-guide-btn" class="btn btn-secondary btn-sm">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>Luật chơi</span>
+        </button>
         <span id="player-display-name" class="user-badge"></span>
         <button type="button" id="player-leave-btn" class="btn btn-ghost">Thoát</button>
       </div>
@@ -462,16 +468,6 @@
         </div>
       </div>
 
-      <div id="gm-undercover-box" class="panel hidden" style="margin-bottom: 20px;">
-        <div class="panel-header-row" style="margin-bottom: 0;">
-          <div>
-            <h2>Từ khóa ván Undercover</h2>
-            <p>Quản trò nắm từ khóa của cả 2 phe để điều hành vòng mô tả.</p>
-          </div>
-          <div id="gm-undercover-words" class="faction-stats"></div>
-        </div>
-      </div>
-
       <div class="panel">
         <div class="panel-header">
           <h2>Người chơi trong phòng (<span id="player-lobby-count">0</span>)</h2>
@@ -485,10 +481,11 @@
       <div class="panel card-stage">
         <div class="player-phase-row">
           <span id="player-phase-badge" class="phase-badge night">🌙 Đêm 1</span>
+          <span id="player-timer-display" class="timer-pill hidden">00:00</span>
           <span id="player-alive-badge" class="status-pill alive">Còn sống</span>
         </div>
 
-        <p class="card-instruction">Chạm vào thẻ bài để lật xem hoặc úp lại giữ bí mật</p>
+        <p class="card-instruction">Chạm thẻ để lật/úp, hoặc giữ nút bên dưới để hé xem nhanh</p>
 
         <div class="cards-pair" id="player-cards-pair">
           <button type="button" id="secret-role-card" class="role-card" aria-pressed="false">
@@ -524,6 +521,11 @@
           </button>
         </div>
 
+        <button type="button" id="btn-hold-peek" class="btn btn-secondary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Nhấn giữ để hé xem bài (thả tay tự úp)</span>
+        </button>
+
         <div id="player-avalon-intel" class="avalon-intel hidden">
           <strong id="avalon-intel-title">Thông tin bí mật</strong>
           <p id="avalon-intel-hint"></p>
@@ -532,16 +534,6 @@
         <div id="player-avalon-quests-wrap" class="player-quests-wrap hidden">
           <h3>Tiến trình 5 Nhiệm vụ</h3>
           <div id="player-avalon-quests" class="quests-row"></div>
-        </div>
-      </div>
-
-      <div id="gm-undercover-box" class="panel hidden" style="margin-bottom: 20px;">
-        <div class="panel-header-row" style="margin-bottom: 0;">
-          <div>
-            <h2>Từ khóa ván Undercover</h2>
-            <p>Quản trò nắm từ khóa của cả 2 phe để điều hành vòng mô tả.</p>
-          </div>
-          <div id="gm-undercover-words" class="faction-stats"></div>
         </div>
       </div>
 
@@ -554,18 +546,28 @@
       </div>
     </section>
 
-    <!-- Danh sách tất cả các phòng đang được tạo -->
-    <section class="panel rooms-directory-panel">
-      <div class="panel-header-row">
-        <div>
-          <h2>Danh sách phòng đang mở (<span id="public-rooms-count">0</span>)</h2>
-          <p>Người chơi có thể xem thông tin phòng, số người hiện tại, số người Quản trò đang set up và chọn vào phòng trực tiếp.</p>
-        </div>
-        <button type="button" id="btn-refresh-rooms" class="btn btn-secondary btn-sm">Làm mới</button>
-      </div>
-      <div id="public-rooms-list" class="public-rooms-list"></div>
-    </section>
+    <div id="mobile-bottom-bar" class="mobile-bottom-bar hidden">
+      <button type="button" id="mobile-bottom-btn" class="btn btn-primary btn-xl">Sẵn sàng</button>
+    </div>
   </main>
+
+  <!-- MODAL MÃ QR MỜI VÀO PHÒNG -->
+  <div id="qr-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
+    <div class="modal-card qr-modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="qr-modal-title">Mã QR mời vào phòng</h2>
+          <p>Bạn bè quét bằng camera điện thoại để vào thẳng phòng.</p>
+        </div>
+        <button type="button" id="btn-close-qr" class="btn btn-ghost btn-sm">Đóng</button>
+      </div>
+      <div class="qr-body">
+        <img id="qr-image" alt="Mã QR mời vào phòng" width="220" height="220" />
+        <strong id="qr-room-code" class="qr-code-text">------</strong>
+        <button type="button" id="btn-qr-copy" class="btn btn-gold">Sao chép link mời</button>
+      </div>
+    </div>
+  </div>
 
   <!-- MODAL HƯỚNG DẪN GAME & CHỈNH SỬA ADMIN -->
   <div id="guide-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">

@@ -9,6 +9,9 @@ let hideRolesOnGM = false;
 let gmFilter = 'all';
 let activeGuideMode = 'werewolf_classic';
 let adminEditing = false;
+let cachedRooms = [];
+let roomFilter = 'all';
+let openOnlyFilter = false;
 
 const $ = (id) => document.getElementById(id);
 
@@ -269,7 +272,7 @@ $('form-login-gm').addEventListener('submit', (e) => {
   e.preventDefault();
   const code = $('gm-login-code').value.trim().toUpperCase();
   const pin = $('gm-login-pin').value.trim();
-  if (!code || !pin) return;
+  if (!code) return;
 
   socket.emit('auth:join_gm', { code, pin }, (res) => {
     if (res?.error) {
@@ -299,6 +302,8 @@ function updateUrlRoomParam(code) {
 function leaveRoom() {
   clearSession();
   currentState = null;
+  delete document.body.dataset.phase;
+  $('mobile-bottom-bar').classList.add('hidden');
   updateUrlRoomParam(null);
   socket.disconnect();
   socket.connect();
@@ -424,6 +429,13 @@ $('secret-ability-card').addEventListener('click', () => {
 socket.on('room:state', (state) => {
   const prevStatus = currentState?.status;
   currentState = state;
+
+  if (state.status === 'playing') {
+    document.body.dataset.phase = state.phase || 'night';
+  } else {
+    delete document.body.dataset.phase;
+  }
+  updateTimerDisplays();
 
   if (state.viewerRole === 'gm') {
     showScreen('screen-gm');
@@ -577,6 +589,35 @@ function renderGMLobby(state) {
   $('gm-total-players').textContent = playerCount;
   $('gm-ready-count').textContent = `${readyCount}/${playerCount}`;
   $('gm-lobby-player-count').textContent = playerCount;
+
+  // Gợi ý trực tiếp tại nút Bắt đầu
+  const hintEl = $('gm-start-hint');
+  const startBtn = $('btn-start-game');
+  let hintText = '';
+  let canStart = false;
+  if (playerCount === 0) {
+    hintText = 'Hãy mời ít nhất 1 người chơi vào phòng.';
+  } else if (state.totalRoles !== expectedRoles) {
+    const diff = expectedRoles - state.totalRoles;
+    hintText =
+      diff > 0
+        ? `Cần thêm ${diff} lá bài nữa (hoặc bấm "Cân bằng theo số người").`
+        : `Đang dư ${Math.abs(diff)} lá bài so với yêu cầu (${expectedRoles}).`;
+  } else if (isTwoFaces && state.totalAbilities !== playerCount) {
+    const diffAb = playerCount - state.totalAbilities;
+    hintText =
+      diffAb > 0
+        ? `Cần thêm ${diffAb} lá Chức năng nữa.`
+        : `Đang dư ${Math.abs(diffAb)} lá Chức năng.`;
+  } else if (readyCount < playerCount) {
+    hintText = `Còn ${playerCount - readyCount} người chơi chưa bấm Sẵn sàng.`;
+  } else {
+    hintText = 'Tất cả đã sẵn sàng! Bấm để phân vai tự động.';
+    canStart = true;
+  }
+  hintEl.textContent = hintText;
+  hintEl.className = `start-hint ${canStart ? 'ready' : ''}`;
+  startBtn.disabled = !canStart;
 
   const list = $('gm-lobby-player-list');
   list.innerHTML = '';
@@ -773,6 +814,13 @@ function renderPlayerLobby(state, self) {
   readyBtn.textContent = isReady ? 'Đã sẵn sàng (Bấm để hủy)' : 'Sẵn sàng';
   readyBtn.className = isReady ? 'btn btn-ready-active btn-xl' : 'btn btn-primary btn-xl';
 
+  // Đồng bộ thanh thao tác đáy màn hình Mobile (ở phòng chờ)
+  const mobileBar = $('mobile-bottom-bar');
+  const mobileBtn = $('mobile-bottom-btn');
+  mobileBar.classList.remove('hidden');
+  mobileBtn.textContent = readyBtn.textContent;
+  mobileBtn.className = readyBtn.className;
+
   $('player-total-roles').textContent = state.totalRoles;
   const catalog = meta.catalogs[state.gameType] || meta.roles;
   const chips = $('player-deck-chips');
@@ -878,6 +926,14 @@ function renderPlayerPlaying(state, self) {
   }
 
   $('player-playing-count').textContent = state.players.length;
+
+  // Đồng bộ thanh thao tác đáy màn hình Mobile (ở màn hình đang chơi)
+  const mobileBar = $('mobile-bottom-bar');
+  const mobileBtn = $('mobile-bottom-btn');
+  mobileBar.classList.remove('hidden');
+  mobileBtn.textContent = 'Nhấn giữ để hé xem bài';
+  mobileBtn.className = 'btn btn-secondary btn-xl';
+
   const list = $('player-playing-list');
   list.innerHTML = '';
   state.players.forEach((p) => {
@@ -911,16 +967,24 @@ function renderPublicRooms(rooms) {
   const countEl = $('public-rooms-count');
   if (!list || !countEl) return;
 
-  countEl.textContent = rooms.length;
+  const filtered = (rooms || []).filter((r) => {
+    if (roomFilter === 'werewolf' && !String(r.gameType).startsWith('werewolf')) return false;
+    if (roomFilter === 'avalon' && r.gameType !== 'avalon') return false;
+    if (roomFilter === 'undercover' && r.gameType !== 'undercover') return false;
+    if (openOnlyFilter && (r.status !== 'lobby' || r.hasPass)) return false;
+    return true;
+  });
+
+  countEl.textContent = filtered.length;
   list.innerHTML = '';
 
-  if (rooms.length === 0) {
+  if (filtered.length === 0) {
     list.innerHTML =
-      '<p class="public-room-empty">Hiện chưa có phòng nào được tạo. Quản trò hãy tạo phòng mới ở phía trên.</p>';
+      '<p class="public-room-empty">Không có phòng nào khớp bộ lọc. Hãy thử chọn "Tất cả" hoặc tạo phòng mới.</p>';
     return;
   }
 
-  rooms.forEach((r) => {
+  filtered.forEach((r) => {
     const card = document.createElement('article');
     card.className = 'room-card-item';
     const isLobby = r.status === 'lobby';
@@ -978,7 +1042,8 @@ async function fetchRooms() {
     const res = await fetch('/api/rooms');
     const data = await res.json();
     if (Array.isArray(data.rooms)) {
-      renderPublicRooms(data.rooms);
+      cachedRooms = data.rooms;
+      renderPublicRooms(cachedRooms);
     }
   } catch {
     // Bỏ qua nếu mạng chập chờn, socket sẽ cập nhật lại
@@ -992,9 +1057,122 @@ $('btn-refresh-rooms').addEventListener('click', () => {
 
 socket.on('rooms:updated', (rooms) => {
   if (Array.isArray(rooms)) {
-    renderPublicRooms(rooms);
+    cachedRooms = rooms;
+    renderPublicRooms(cachedRooms);
   }
 });
+
+// Bộ lọc danh sách phòng công khai
+$('public-room-filters').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-room-filter]');
+  if (!btn) return;
+  document.querySelectorAll('[data-room-filter]').forEach((b) => b.classList.remove('active'));
+  btn.classList.add('active');
+  roomFilter = btn.dataset.roomFilter;
+  renderPublicRooms(cachedRooms);
+});
+
+$('filter-open-only').addEventListener('change', (e) => {
+  openOnlyFilter = e.target.checked;
+  renderPublicRooms(cachedRooms);
+});
+
+// Mobile Entry Tabs
+document.querySelectorAll('[data-entry-tab]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-entry-tab]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    const tab = btn.dataset.entryTab;
+    document.querySelectorAll('[data-entry-panel]').forEach((panel) => {
+      panel.classList.toggle('mobile-entry-hidden', panel.dataset.entryPanel !== tab);
+    });
+  });
+});
+
+// Đồng hồ đếm ngược thảo luận
+function updateTimerDisplays() {
+  const gmEl = $('gm-timer-display');
+  const plEl = $('player-timer-display');
+  const endAt = currentState?.timerEndAt;
+  if (!endAt || currentState?.status !== 'playing') {
+    gmEl.classList.add('hidden');
+    plEl.classList.add('hidden');
+    return;
+  }
+  const remain = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+  const mm = String(Math.floor(remain / 60)).padStart(2, '0');
+  const ss = String(remain % 60).padStart(2, '0');
+  const text = remain === 0 ? '⏰ Hết giờ' : `⏱ ${mm}:${ss}`;
+  [gmEl, plEl].forEach((el) => {
+    el.classList.remove('hidden');
+    el.classList.toggle('expired', remain === 0);
+    el.textContent = text;
+  });
+}
+setInterval(updateTimerDisplays, 500);
+
+document.querySelectorAll('[data-timer]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    socket.emit('gm:set_timer', { seconds: Number(btn.dataset.timer) }, (res) => {
+      if (res?.error) showToast(res.error, 'error');
+    });
+  });
+});
+
+// Hold-to-Peek (Nhấn giữ để hé xem bài, thả tay tự úp)
+function setCardsPeek(reveal) {
+  const roleCard = $('secret-role-card');
+  const abCard = $('secret-ability-card');
+  roleCard.classList.toggle('revealed', reveal);
+  roleCard.setAttribute('aria-pressed', String(reveal));
+  if (!abCard.classList.contains('hidden')) {
+    abCard.classList.toggle('revealed', reveal);
+    abCard.setAttribute('aria-pressed', String(reveal));
+  }
+  syncAvalonIntelVisibility();
+}
+
+function bindHoldPeek(el) {
+  el.addEventListener('pointerdown', (e) => {
+    if (currentState?.status !== 'playing') return;
+    e.preventDefault();
+    setCardsPeek(true);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => {
+    el.addEventListener(ev, () => {
+      if (currentState?.status !== 'playing') return;
+      setCardsPeek(false);
+    });
+  });
+}
+
+bindHoldPeek($('btn-hold-peek'));
+
+// Thanh thao tác đáy màn hình Mobile
+const mobileBottomBtn = $('mobile-bottom-btn');
+mobileBottomBtn.addEventListener('click', () => {
+  if (currentState?.status === 'lobby') {
+    socket.emit('player:toggle_ready', null, (res) => {
+      if (res?.error) showToast(res.error, 'error');
+    });
+  }
+});
+bindHoldPeek(mobileBottomBtn);
+
+// QR Modal
+$('btn-gm-qr').addEventListener('click', () => {
+  if (!currentState) return;
+  const inviteUrl = `${window.location.origin}/?room=${currentState.code}`;
+  $('qr-image').src = `/api/qr?text=${encodeURIComponent(inviteUrl)}`;
+  $('qr-room-code').textContent = currentState.code;
+  $('qr-modal').classList.remove('hidden');
+});
+
+$('btn-close-qr').addEventListener('click', () => $('qr-modal').classList.add('hidden'));
+$('qr-modal').addEventListener('click', (e) => {
+  if (e.target === $('qr-modal')) $('qr-modal').classList.add('hidden');
+});
+$('btn-qr-copy').addEventListener('click', () => $('gm-copy-invite').click());
 
 socket.on('guides:updated', (guides) => {
   if (guides) {
