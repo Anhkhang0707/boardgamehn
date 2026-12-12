@@ -27,6 +27,14 @@
           <span class="brand-sub">Sảnh Boardgame Trực Tuyến</span>
         </div>
       </div>
+      <div class="header-actions">
+        <button type="button" id="btn-open-guide-home" class="btn btn-secondary btn-sm">
+          📖 Cốt truyện &amp; Luật chơi
+        </button>
+        <button type="button" id="btn-open-admin-home" class="btn btn-ghost btn-sm">
+          ⚙️ Admin
+        </button>
+      </div>
     </header>
 
     <section class="hero">
@@ -66,10 +74,18 @@
         <button type="button" class="game-tile" data-mode="avalon" aria-pressed="false">
           <div class="game-tile-head">
             <span class="game-icon" aria-hidden="true">⚔️</span>
-            <span class="badge badge-live">Mới</span>
+            <span class="badge badge-live">Chiến thuật</span>
           </div>
           <h2>Avalon</h2>
           <p>5–10 người • Phe Thiện vs Phe Ác • 5 Nhiệm vụ</p>
+        </button>
+        <button type="button" class="game-tile" data-mode="undercover" aria-pressed="false">
+          <div class="game-tile-head">
+            <span class="game-icon" aria-hidden="true">🕵️</span>
+            <span class="badge badge-live">Mới</span>
+          </div>
+          <h2>Undercover</h2>
+          <p>4–12 người • Từ khóa bí mật • Ai là Gián Điệp</p>
         </button>
       </div>
     </section>
@@ -137,6 +153,7 @@
               <option value="werewolf_onenight">🌒 Ma Sói 1 Đêm</option>
               <option value="werewolf_twofaces">🎭 Ma Sói 2 Mặt (Vai trò + Chức năng)</option>
               <option value="avalon">⚔️ Avalon</option>
+              <option value="undercover">🕵️ Undercover (Ai Là Gián Điệp)</option>
             </select>
           </label>
           <label class="field">
@@ -218,6 +235,7 @@
         </div>
       </div>
       <div class="room-topbar-right">
+        <button type="button" id="gm-guide-btn" class="btn btn-secondary btn-sm">📖 Luật chơi</button>
         <span id="gm-display-name" class="user-badge"></span>
         <button type="button" id="gm-leave-btn" class="btn btn-ghost">Thoát</button>
       </div>
@@ -225,6 +243,16 @@
 
     <!-- Trạng thái Phòng chờ (Lobby) của Quản trò -->
     <section id="gm-lobby-section" class="gm-grid">
+      <div id="gm-undercover-box" class="panel hidden" style="margin-bottom: 20px;">
+        <div class="panel-header-row" style="margin-bottom: 0;">
+          <div>
+            <h2>Từ khóa ván Undercover</h2>
+            <p>Quản trò nắm từ khóa của cả 2 phe để điều hành vòng mô tả.</p>
+          </div>
+          <div id="gm-undercover-words" class="faction-stats"></div>
+        </div>
+      </div>
+
       <div class="panel">
         <div class="panel-header-row">
           <div>
@@ -243,6 +271,23 @@
         <div id="ability-config-section" class="ability-config-section hidden">
           <h3 class="sub-section-title">Bộ lá Chức năng (Lá thứ 2 — Năng lực)</h3>
           <div id="ability-config-list" class="role-config-list"></div>
+        </div>
+
+        <div id="undercover-words-section" class="ability-config-section hidden">
+          <h3 class="sub-section-title">Cặp từ khóa Undercover (Tùy chọn)</h3>
+          <p style="font-size:0.84rem;color:var(--muted);margin-bottom:10px;">
+            Để trống cả 2 ô nếu muốn hệ thống tự chọn ngẫu nhiên từ kho từ khóa tiếng Việt.
+          </p>
+          <div class="two-col-inputs">
+            <label class="field">
+              <span>Từ khóa Phe Dân</span>
+              <input type="text" id="uc-word-civilian" placeholder="Ví dụ: Cà phê" maxlength="40" />
+            </label>
+            <label class="field">
+              <span>Từ khóa Gián Điệp</span>
+              <input type="text" id="uc-word-undercover" placeholder="Ví dụ: Trà sữa" maxlength="40" />
+            </label>
+          </div>
         </div>
 
         <div class="gm-start-bar">
@@ -272,6 +317,16 @@
               Ép bắt đầu ngay
             </button>
           </div>
+        </div>
+      </div>
+
+      <div id="gm-undercover-box" class="panel hidden" style="margin-bottom: 20px;">
+        <div class="panel-header-row" style="margin-bottom: 0;">
+          <div>
+            <h2>Từ khóa ván Undercover</h2>
+            <p>Quản trò nắm từ khóa của cả 2 phe để điều hành vòng mô tả.</p>
+          </div>
+          <div id="gm-undercover-words" class="faction-stats"></div>
         </div>
       </div>
 
@@ -317,6 +372,16 @@
         <div id="gm-avalon-quests" class="quests-row"></div>
       </div>
 
+      <div id="gm-undercover-box" class="panel hidden" style="margin-bottom: 20px;">
+        <div class="panel-header-row" style="margin-bottom: 0;">
+          <div>
+            <h2>Từ khóa ván Undercover</h2>
+            <p>Quản trò nắm từ khóa của cả 2 phe để điều hành vòng mô tả.</p>
+          </div>
+          <div id="gm-undercover-words" class="faction-stats"></div>
+        </div>
+      </div>
+
       <div class="panel">
         <div class="panel-header-row">
           <div>
@@ -337,7 +402,7 @@
               <tr>
                 <th>Người chơi</th>
                 <th>Vai trò</th>
-                <th id="gm-th-ability" class="hidden">Chức năng</th>
+                <th id="gm-th-ability" class="hidden">Chức năng / Từ khóa</th>
                 <th>Phe</th>
                 <th>Trạng thái</th>
                 <th>Thao tác</th>
@@ -375,6 +440,7 @@
         <span class="gm-status-text">Quản trò: <strong id="player-gm-name">--</strong></span>
       </div>
       <div class="room-topbar-right">
+        <button type="button" id="player-guide-btn" class="btn btn-secondary btn-sm">📖 Luật chơi</button>
         <span id="player-display-name" class="user-badge"></span>
         <button type="button" id="player-leave-btn" class="btn btn-ghost">Thoát</button>
       </div>
@@ -393,6 +459,16 @@
         <div class="deck-preview">
           <h3>Cài đặt vai trò hiện tại (<span id="player-total-roles">0</span> thẻ)</h3>
           <div id="player-deck-chips" class="deck-chips"></div>
+        </div>
+      </div>
+
+      <div id="gm-undercover-box" class="panel hidden" style="margin-bottom: 20px;">
+        <div class="panel-header-row" style="margin-bottom: 0;">
+          <div>
+            <h2>Từ khóa ván Undercover</h2>
+            <p>Quản trò nắm từ khóa của cả 2 phe để điều hành vòng mô tả.</p>
+          </div>
+          <div id="gm-undercover-words" class="faction-stats"></div>
         </div>
       </div>
 
@@ -459,6 +535,16 @@
         </div>
       </div>
 
+      <div id="gm-undercover-box" class="panel hidden" style="margin-bottom: 20px;">
+        <div class="panel-header-row" style="margin-bottom: 0;">
+          <div>
+            <h2>Từ khóa ván Undercover</h2>
+            <p>Quản trò nắm từ khóa của cả 2 phe để điều hành vòng mô tả.</p>
+          </div>
+          <div id="gm-undercover-words" class="faction-stats"></div>
+        </div>
+      </div>
+
       <div class="panel">
         <div class="panel-header">
           <h2>Dân làng trong ván (<span id="player-playing-count">0</span>)</h2>
@@ -480,6 +566,78 @@
       <div id="public-rooms-list" class="public-rooms-list"></div>
     </section>
   </main>
+
+  <!-- MODAL HƯỚNG DẪN GAME & CHỈNH SỬA ADMIN -->
+  <div id="guide-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="guide-modal-title">Bối cảnh, Cốt truyện &amp; Luật chơi</h2>
+          <p>Tìm hiểu cách chơi trước khi vào ván hoặc chỉnh sửa với quyền Admin.</p>
+        </div>
+        <button type="button" id="btn-close-guide" class="btn btn-ghost btn-sm" aria-label="Đóng hướng dẫn">✕ Đóng</button>
+      </div>
+
+      <div class="guide-tabs" id="guide-tabs" role="tablist"></div>
+
+      <div id="guide-view-body" class="guide-body">
+        <div class="guide-block">
+          <h3>🌍 Bối cảnh</h3>
+          <p id="guide-setting-text"></p>
+        </div>
+        <div class="guide-block">
+          <h3>📜 Cốt truyện</h3>
+          <p id="guide-story-text"></p>
+        </div>
+        <div class="guide-block">
+          <h3>🎮 Cách chơi</h3>
+          <p id="guide-howto-text"></p>
+        </div>
+        <div class="guide-block">
+          <h3>⚖️ Luật chơi</h3>
+          <p id="guide-rules-text" class="pre-line"></p>
+        </div>
+        <div class="guide-footer-bar">
+          <button type="button" id="btn-enter-admin-edit" class="btn btn-gold btn-sm">
+            ⚙️ Chỉnh sửa với quyền Admin
+          </button>
+        </div>
+      </div>
+
+      <form id="guide-edit-form" class="guide-body hidden">
+        <div class="admin-auth-row" id="admin-auth-row">
+          <label class="field" style="flex:1;">
+            <span>Mật khẩu Admin</span>
+            <input type="password" id="admin-password-input" placeholder="Nhập mật khẩu Admin (mặc định: admin123)" required />
+          </label>
+        </div>
+        <label class="field">
+          <span>Tên hiển thị trò chơi</span>
+          <input type="text" id="edit-guide-title" maxlength="80" required />
+        </label>
+        <label class="field">
+          <span>Bối cảnh</span>
+          <textarea id="edit-guide-setting" rows="2" required></textarea>
+        </label>
+        <label class="field">
+          <span>Cốt truyện</span>
+          <textarea id="edit-guide-story" rows="3" required></textarea>
+        </label>
+        <label class="field">
+          <span>Cách chơi</span>
+          <textarea id="edit-guide-howto" rows="3" required></textarea>
+        </label>
+        <label class="field">
+          <span>Luật chơi</span>
+          <textarea id="edit-guide-rules" rows="4" required></textarea>
+        </label>
+        <div class="guide-footer-bar">
+          <button type="button" id="btn-cancel-admin-edit" class="btn btn-ghost">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/app.js"></script>

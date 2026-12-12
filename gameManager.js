@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const {
   GAME_MODES,
   TWOFACES_ABILITIES,
+  UNDERCOVER_WORDS,
   getRoleCatalog,
   getDefaultCounts,
 } = require('./roles');
@@ -81,6 +82,8 @@ function createRoom({ gmName, gmPin, gameType = 'werewolf_classic' }) {
     abilityCounts,
     centerCards: [], // Dùng cho Ma Sói 1 Đêm (3 lá giữa bàn)
     quests: [null, null, null, null, null], // Dùng cho Avalon ('success' | 'fail' | null)
+    undercoverPair: null, // Dùng cho Undercover: { civilian, undercover }
+    customWords: null,
     players: [],
   };
 
@@ -165,7 +168,7 @@ function joinAsPlayer({ code, name, pin, playerToken }) {
   return { room, player, restored: false };
 }
 
-function updateSettings(room, { roleCounts, abilityCounts }) {
+function updateSettings(room, { roleCounts, abilityCounts, customWords }) {
   if (room.status !== 'lobby') {
     return { error: 'Chỉ có thể chỉnh cài đặt vai trò khi đang ở phòng chờ.' };
   }
@@ -175,6 +178,11 @@ function updateSettings(room, { roleCounts, abilityCounts }) {
   }
   if (room.gameType === 'werewolf_twofaces' && abilityCounts && typeof abilityCounts === 'object') {
     room.abilityCounts = sanitizeCounts(abilityCounts, TWOFACES_ABILITIES);
+  }
+  if (room.gameType === 'undercover' && customWords !== undefined) {
+    const w1 = String(customWords?.civilian || '').trim().slice(0, 40);
+    const w2 = String(customWords?.undercover || '').trim().slice(0, 40);
+    room.customWords = w1 && w2 ? { civilian: w1, undercover: w2 } : null;
   }
   return { ok: true };
 }
@@ -223,16 +231,39 @@ function startGame(room, { force = false } = {}) {
   const abilityDeck =
     room.gameType === 'werewolf_twofaces' ? buildDeck(room.abilityCounts) : null;
 
+  if (room.gameType === 'undercover') {
+    if (room.customWords) {
+      room.undercoverPair = { ...room.customWords };
+    } else {
+      const pair = UNDERCOVER_WORDS[crypto.randomInt(0, UNDERCOVER_WORDS.length)];
+      const flip = crypto.randomInt(0, 2) === 1;
+      room.undercoverPair = {
+        civilian: flip ? pair[1] : pair[0],
+        undercover: flip ? pair[0] : pair[1],
+      };
+    }
+  } else {
+    room.undercoverPair = null;
+  }
+
   room.players.forEach((player, idx) => {
     player.roleId = roleDeck[idx];
     player.abilityId = abilityDeck ? abilityDeck[idx] : null;
+    player.secretWord =
+      room.gameType === 'undercover'
+        ? player.roleId === 'uc_civilian'
+          ? room.undercoverPair.civilian
+          : player.roleId === 'uc_undercover'
+            ? room.undercoverPair.undercover
+            : null
+        : null;
     player.alive = true;
   });
 
   room.centerCards = room.gameType === 'werewolf_onenight' ? roleDeck.slice(playerCount) : [];
   room.quests = room.gameType === 'avalon' ? [null, null, null, null, null] : room.quests;
   room.status = 'playing';
-  room.phase = room.gameType === 'avalon' ? 'day' : 'night';
+  room.phase = room.gameType === 'avalon' || room.gameType === 'undercover' ? 'day' : 'night';
   room.dayCount = 1;
 
   return { ok: true };
@@ -244,11 +275,13 @@ function resetToLobby(room) {
   room.dayCount = 1;
   room.centerCards = [];
   room.quests = [null, null, null, null, null];
+  room.undercoverPair = null;
   room.players.forEach((p) => {
     p.ready = false;
     p.alive = true;
     p.roleId = null;
     p.abilityId = null;
+    p.secretWord = null;
   });
   return { ok: true };
 }
@@ -374,12 +407,15 @@ function serializeRoomForGM(room) {
     totalAbilities: sumCounts(room.abilityCounts),
     centerCards: room.centerCards.map((id) => catalog[id] || null),
     quests: room.quests,
+    undercoverPair: room.undercoverPair,
+    customWords: room.customWords,
     players: room.players.map((p) => ({
       id: p.id,
       name: p.name,
       ready: p.ready,
       alive: p.alive,
       connected: p.connected,
+      secretWord: p.secretWord || null,
       role: p.roleId ? catalog[p.roleId] : null,
       ability: p.abilityId ? TWOFACES_ABILITIES[p.abilityId] : null,
     })),
@@ -389,6 +425,7 @@ function serializeRoomForGM(room) {
 function serializeRoomForPlayer(room, playerId) {
   const catalog = getRoleCatalog(room.gameType);
   const self = room.players.find((p) => p.id === playerId);
+  const isUndercover = room.gameType === 'undercover';
   return {
     code: room.code,
     gameType: room.gameType,
@@ -397,7 +434,10 @@ function serializeRoomForPlayer(room, playerId) {
     dayCount: room.dayCount,
     viewerRole: 'player',
     selfId: playerId,
-    selfRole: self && self.roleId ? catalog[self.roleId] : null,
+    // Undercover: ẩn tên vai trò để người chơi tự suy luận qua từ khóa (trừ Mr. White không có từ)
+    selfRole: !isUndercover && self && self.roleId ? catalog[self.roleId] : null,
+    selfWord: isUndercover && self ? self.secretWord : null,
+    isMrWhite: isUndercover && self ? self.roleId === 'uc_mrwhite' : false,
     selfAbility: self && self.abilityId ? TWOFACES_ABILITIES[self.abilityId] : null,
     avalonIntel: computeAvalonIntel(room, self),
     gm: {

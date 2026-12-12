@@ -2,11 +2,13 @@ const socket = io();
 
 const STORAGE_KEY = 'boardgamehn_session_v1';
 
-let meta = { modes: {}, catalogs: {}, abilities: {}, roles: {}, presets: [] };
+let meta = { modes: {}, catalogs: {}, abilities: {}, roles: {}, presets: [], guides: {} };
 let currentState = null;
 let showPin = false;
 let hideRolesOnGM = false;
 let gmFilter = 'all';
+let activeGuideMode = 'werewolf_classic';
+let adminEditing = false;
 
 const $ = (id) => document.getElementById(id);
 
@@ -120,6 +122,15 @@ function computeBalancedCounts(gameType, playerCount) {
     if (goodCount >= 3) counts.av_percival = 1;
     const usedGood = (counts.av_merlin || 0) + (counts.av_percival || 0);
     counts.av_loyal = Math.max(0, goodCount - usedGood);
+    return { roleCounts: counts };
+  }
+
+  if (gameType === 'undercover') {
+    const mrWhite = playerCount >= 5 ? 1 : 0;
+    const undercover = playerCount >= 7 ? 2 : 1;
+    counts.uc_mrwhite = mrWhite;
+    counts.uc_undercover = undercover;
+    counts.uc_civilian = Math.max(0, playerCount - mrWhite - undercover);
     return { roleCounts: counts };
   }
 
@@ -518,10 +529,17 @@ function renderGMLobby(state) {
   const isClassic = state.gameType === 'werewolf_classic';
   const isTwoFaces = state.gameType === 'werewolf_twofaces';
   const isOneNight = state.gameType === 'werewolf_onenight';
+  const isUndercover = state.gameType === 'undercover';
 
   $('presets-row').classList.toggle('hidden', !isClassic);
   $('ability-config-section').classList.toggle('hidden', !isTwoFaces);
   $('gm-total-abilities-wrap').classList.toggle('hidden', !isTwoFaces);
+  $('undercover-words-section').classList.toggle('hidden', !isUndercover);
+
+  if (isUndercover) {
+    $('uc-word-civilian').value = state.customWords?.civilian || '';
+    $('uc-word-undercover').value = state.customWords?.undercover || '';
+  }
 
   const catalog = meta.catalogs[state.gameType] || meta.roles;
   renderCounterList($('role-config-list'), catalog, state.roleCounts, (nextRoles) => {
@@ -598,12 +616,13 @@ function renderGMPlaying(state) {
   const isAvalon = state.gameType === 'avalon';
   const isOneNight = state.gameType === 'werewolf_onenight';
   const isTwoFaces = state.gameType === 'werewolf_twofaces';
+  const isUndercover = state.gameType === 'undercover';
   const isNight = state.phase === 'night';
 
   const badge = $('gm-phase-badge');
-  if (isAvalon) {
+  if (isAvalon || isUndercover) {
     badge.className = 'phase-badge day';
-    badge.textContent = '⚔️ Ván Avalon';
+    badge.textContent = isAvalon ? '⚔️ Ván Avalon' : '🕵️ Ván Undercover';
     $('btn-next-phase').classList.add('hidden');
   } else {
     $('btn-next-phase').classList.remove('hidden');
@@ -623,7 +642,16 @@ function renderGMPlaying(state) {
 
   $('gm-faction-stats').innerHTML = isAvalon
     ? `<span>⚔️ Phe Thiện: <strong>${goodCount}</strong></span><span>🗡️ Phe Ác: <strong>${evilCount}</strong></span>`
-    : `<span>🐺 Sói còn sống: <strong>${evilCount}</strong></span><span>🌾 Dân còn sống: <strong>${goodCount}</strong></span>`;
+    : isUndercover
+      ? `<span>🗣️ Dân còn sống: <strong>${goodCount}</strong></span><span>🕵️ Gián Điệp: <strong>${evilCount}</strong></span>`
+      : `<span>🐺 Sói còn sống: <strong>${evilCount}</strong></span><span>🌾 Dân còn sống: <strong>${goodCount}</strong></span>`;
+
+  $('gm-undercover-box').classList.toggle('hidden', !isUndercover);
+  if (isUndercover && state.undercoverPair) {
+    $('gm-undercover-words').innerHTML = hideRolesOnGM
+      ? '<span>Từ khóa đã ẩn</span>'
+      : `<span>🗣️ Dân: <strong>${escapeHtml(state.undercoverPair.civilian)}</strong></span><span>🕵️ Gián Điệp: <strong>${escapeHtml(state.undercoverPair.undercover)}</strong></span>`;
+  }
 
   // 3 lá giữa bàn cho Ma Sói 1 Đêm
   $('gm-center-cards-box').classList.toggle('hidden', !isOneNight);
@@ -648,9 +676,9 @@ function renderGMPlaying(state) {
     renderQuestNodes($('gm-avalon-quests'), state.quests, true);
   }
 
-  $('filter-evil-btn').textContent = isAvalon ? 'Phe Ác' : 'Phe Sói';
-  $('filter-good-btn').textContent = isAvalon ? 'Phe Thiện' : 'Phe Dân';
-  $('gm-th-ability').classList.toggle('hidden', !isTwoFaces);
+  $('filter-evil-btn').textContent = isAvalon ? 'Phe Ác' : isUndercover ? 'Gián Điệp' : 'Phe Sói';
+  $('filter-good-btn').textContent = isAvalon ? 'Phe Thiện' : isUndercover ? 'Phe Dân' : 'Phe Dân';
+  $('gm-th-ability').classList.toggle('hidden', !(isTwoFaces || isUndercover));
 
   renderGMPlayingTable(state);
 }
@@ -659,6 +687,7 @@ function renderGMPlayingTable(state) {
   const tbody = $('gm-playing-table-body');
   tbody.innerHTML = '';
   const isTwoFaces = state.gameType === 'werewolf_twofaces';
+  const isUndercover = state.gameType === 'undercover';
 
   const filtered = state.players.filter((p) => {
     const f = p.role?.faction;
@@ -674,9 +703,15 @@ function renderGMPlayingTable(state) {
     const roleText = hideRolesOnGM
       ? '••••••'
       : `${p.role?.icon || ''} ${p.role?.name || 'Chưa chia'}`;
-    const abilityText = hideRolesOnGM
+    const extraColText = hideRolesOnGM
       ? '••••••'
-      : `${p.ability?.icon || ''} ${p.ability?.name || '--'}`;
+      : isTwoFaces
+        ? `${p.ability?.icon || ''} ${p.ability?.name || '--'}`
+        : isUndercover
+          ? p.secretWord
+            ? `🔑 ${escapeHtml(p.secretWord)}`
+            : '❔ Không có từ'
+          : '';
     const factionText = hideRolesOnGM ? '•••' : p.role?.factionLabel || '--';
     const isEvil = p.role?.faction === 'werewolf' || p.role?.faction === 'evil';
     const factionClass = !hideRolesOnGM && isEvil ? 'faction-wolf' : 'faction-village';
@@ -687,7 +722,7 @@ function renderGMPlayingTable(state) {
         <strong>${escapeHtml(p.name)}</strong>
       </td>
       <td><span class="role-cell">${roleText}</span></td>
-      ${isTwoFaces ? `<td><span class="role-cell">${abilityText}</span></td>` : ''}
+      ${isTwoFaces || isUndercover ? `<td><span class="role-cell">${extraColText}</span></td>` : ''}
       <td><span class="${hideRolesOnGM ? '' : factionClass}">${factionText}</span></td>
       <td>
         <span class="status-pill ${p.alive ? 'alive' : 'dead'}">
@@ -785,12 +820,13 @@ function renderPlayerLobby(state, self) {
 function renderPlayerPlaying(state, self) {
   const isAvalon = state.gameType === 'avalon';
   const isTwoFaces = state.gameType === 'werewolf_twofaces';
+  const isUndercover = state.gameType === 'undercover';
   const isNight = state.phase === 'night';
 
   const phaseBadge = $('player-phase-badge');
-  if (isAvalon) {
+  if (isAvalon || isUndercover) {
     phaseBadge.className = 'phase-badge day';
-    phaseBadge.textContent = '⚔️ Ván Avalon';
+    phaseBadge.textContent = isAvalon ? '⚔️ Ván Avalon' : '🕵️ Ván Undercover';
   } else {
     phaseBadge.className = `phase-badge ${state.phase}`;
     phaseBadge.textContent = isNight ? `🌙 Đêm ${state.dayCount}` : `☀️ Ngày ${state.dayCount}`;
@@ -803,7 +839,15 @@ function renderPlayerPlaying(state, self) {
 
   const role = state.selfRole;
   const front = $('role-card-front');
-  if (role) {
+  if (isUndercover) {
+    front.className = `role-card-face role-card-front ${state.isMrWhite ? 'wolf' : 'village'}`;
+    $('card-faction').textContent = state.isMrWhite ? 'Kẻ Trắng Tay' : 'Từ khóa bí mật';
+    $('card-icon').textContent = state.isMrWhite ? '❔' : '🔑';
+    $('card-name').textContent = state.isMrWhite ? 'Mr. White' : state.selfWord || '--';
+    $('card-summary').textContent = state.isMrWhite
+      ? 'Bạn không có từ khóa! Hãy lắng nghe mọi người mô tả và ứng biến.'
+      : 'Mô tả từ khóa này khéo léo bằng 1 câu ngắn để tìm ra Gián Điệp.';
+  } else if (role) {
     const isEvil = role.faction === 'werewolf' || role.faction === 'evil';
     front.className = `role-card-face role-card-front ${isEvil ? 'wolf' : 'village'}`;
     $('card-faction').textContent = role.factionLabel;
@@ -949,6 +993,125 @@ $('btn-refresh-rooms').addEventListener('click', () => {
 socket.on('rooms:updated', (rooms) => {
   if (Array.isArray(rooms)) {
     renderPublicRooms(rooms);
+  }
+});
+
+socket.on('guides:updated', (guides) => {
+  if (guides) {
+    meta.guides = guides;
+    if (!$('guide-modal').classList.contains('hidden')) {
+      renderGuideModal();
+    }
+  }
+});
+
+// Cập nhật cặp từ khóa Undercover tùy chỉnh
+function syncUndercoverWords() {
+  if (!currentState || currentState.gameType !== 'undercover') return;
+  socket.emit('gm:update_settings', {
+    customWords: {
+      civilian: $('uc-word-civilian').value.trim(),
+      undercover: $('uc-word-undercover').value.trim(),
+    },
+  });
+}
+$('uc-word-civilian').addEventListener('change', syncUndercoverWords);
+$('uc-word-undercover').addEventListener('change', syncUndercoverWords);
+
+// Modal Bối cảnh, Cốt truyện, Cách chơi, Luật chơi & Chỉnh sửa Admin
+function openGuideModal(modeId, startAdmin = false) {
+  activeGuideMode = modeId || currentState?.gameType || $('gm-game-type').value || 'werewolf_classic';
+  adminEditing = startAdmin;
+  $('guide-modal').classList.remove('hidden');
+  renderGuideModal();
+}
+
+function closeGuideModal() {
+  $('guide-modal').classList.add('hidden');
+  adminEditing = false;
+}
+
+function renderGuideModal() {
+  const tabs = $('guide-tabs');
+  tabs.innerHTML = '';
+  Object.values(meta.modes).forEach((m) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `guide-tab-btn ${m.id === activeGuideMode ? 'active' : ''}`;
+    btn.textContent = `${m.icon} ${m.shortName}`;
+    btn.addEventListener('click', () => {
+      activeGuideMode = m.id;
+      renderGuideModal();
+    });
+    tabs.appendChild(btn);
+  });
+
+  const guide = meta.guides?.[activeGuideMode] || {};
+  $('guide-view-body').classList.toggle('hidden', adminEditing);
+  $('guide-edit-form').classList.toggle('hidden', !adminEditing);
+
+  if (!adminEditing) {
+    $('guide-modal-title').textContent = guide.title || 'Bối cảnh, Cốt truyện & Luật chơi';
+    $('guide-setting-text').textContent = guide.setting || '';
+    $('guide-story-text').textContent = guide.story || '';
+    $('guide-howto-text').textContent = guide.howToPlay || '';
+    $('guide-rules-text').textContent = guide.rules || '';
+  } else {
+    $('guide-modal-title').textContent = `Chỉnh sửa (Admin): ${guide.title || activeGuideMode}`;
+    $('edit-guide-title').value = guide.title || '';
+    $('edit-guide-setting').value = guide.setting || '';
+    $('edit-guide-story').value = guide.story || '';
+    $('edit-guide-howto').value = guide.howToPlay || '';
+    $('edit-guide-rules').value = guide.rules || '';
+  }
+}
+
+$('btn-open-guide-home').addEventListener('click', () => openGuideModal($('gm-game-type').value, false));
+$('btn-open-admin-home').addEventListener('click', () => openGuideModal($('gm-game-type').value, true));
+$('gm-guide-btn').addEventListener('click', () => openGuideModal(currentState?.gameType, false));
+$('player-guide-btn').addEventListener('click', () => openGuideModal(currentState?.gameType, false));
+$('btn-close-guide').addEventListener('click', closeGuideModal);
+$('guide-modal').addEventListener('click', (e) => {
+  if (e.target === $('guide-modal')) closeGuideModal();
+});
+
+$('btn-enter-admin-edit').addEventListener('click', () => {
+  adminEditing = true;
+  renderGuideModal();
+});
+
+$('btn-cancel-admin-edit').addEventListener('click', () => {
+  adminEditing = false;
+  renderGuideModal();
+});
+
+$('guide-edit-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const password = $('admin-password-input').value;
+  try {
+    const resp = await fetch(`/api/guides/${activeGuideMode}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        password,
+        title: $('edit-guide-title').value,
+        setting: $('edit-guide-setting').value,
+        story: $('edit-guide-story').value,
+        howToPlay: $('edit-guide-howto').value,
+        rules: $('edit-guide-rules').value,
+      }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) {
+      showToast(data.error || 'Không thể lưu thay đổi.', 'error');
+      return;
+    }
+    meta.guides = data.guides;
+    adminEditing = false;
+    renderGuideModal();
+    showToast('Đã lưu nội dung hướng dẫn với quyền Admin!', 'success');
+  } catch {
+    showToast('Lỗi kết nối khi lưu hướng dẫn.', 'error');
   }
 });
 

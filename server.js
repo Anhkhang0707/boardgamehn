@@ -9,9 +9,13 @@ const {
   TWOFACES_ROLES,
   TWOFACES_ABILITIES,
   AVALON_ROLES,
+  UNDERCOVER_ROLES,
   PRESETS,
 } = require('./roles');
+const { loadGuides, saveGuide } = require('./gameGuides');
 const gm = require('./gameManager');
+
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
 
 const app = express();
 const server = http.createServer(app);
@@ -22,7 +26,7 @@ const io = new Server(server, {
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Trả về metadata các chế độ chơi, vai trò và preset gợi ý
+// Trả về metadata các chế độ chơi, vai trò, preset và hướng dẫn game
 app.get('/api/meta', (req, res) => {
   res.json({
     modes: GAME_MODES,
@@ -31,11 +35,37 @@ app.get('/api/meta', (req, res) => {
       werewolf_onenight: ONENIGHT_ROLES,
       werewolf_twofaces: TWOFACES_ROLES,
       avalon: AVALON_ROLES,
+      undercover: UNDERCOVER_ROLES,
     },
     abilities: TWOFACES_ABILITIES,
     roles: ROLES,
     presets: PRESETS,
+    guides: loadGuides(),
   });
+});
+
+// Xác thực mật khẩu Admin để chỉnh sửa hướng dẫn game
+app.post('/api/admin/verify', (req, res) => {
+  const { password } = req.body || {};
+  if (String(password || '') !== ADMIN_PASSWORD) {
+    return res.status(401).json({ error: 'Mật khẩu Admin không chính xác.' });
+  }
+  res.json({ ok: true });
+});
+
+// Cập nhật Bối cảnh, Cốt truyện, Cách chơi, Luật chơi (chỉ Admin)
+app.put('/api/guides/:gameType', (req, res) => {
+  const { password, ...patch } = req.body || {};
+  if (String(password || '') !== ADMIN_PASSWORD) {
+    return res.status(401).json({ error: 'Bạn cần nhập đúng mật khẩu Admin để lưu thay đổi.' });
+  }
+  const result = saveGuide(req.params.gameType, patch);
+  if (result.error) {
+    return res.status(400).json({ error: result.error });
+  }
+  const guides = loadGuides();
+  io.emit('guides:updated', guides);
+  res.json({ ok: true, guide: result.guide, guides });
 });
 
 // Lấy danh sách tất cả các phòng đang mở

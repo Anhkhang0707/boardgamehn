@@ -29,6 +29,13 @@ const GAME_MODES = {
     icon: '⚔️',
     subtitle: '5–10 người • Phe Thiện vs Phe Ác • 5 Nhiệm vụ',
   },
+  undercover: {
+    id: 'undercover',
+    name: 'Undercover (Gián Điệp)',
+    shortName: 'Undercover',
+    icon: '🕵️',
+    subtitle: '4–12 người • Từ khóa bí mật • Dân vs Gián Điệp',
+  },
 };
 
 // 1. Vai trò Ma Sói Cổ Điển
@@ -346,10 +353,72 @@ const AVALON_ROLES = {
   },
 };
 
+// 5. Vai trò Undercover (Ai Là Gián Điệp)
+const UNDERCOVER_ROLES = {
+  uc_civilian: {
+    id: 'uc_civilian',
+    name: 'Dân Thường',
+    faction: 'good',
+    factionLabel: 'Phe Dân',
+    icon: '🗣️',
+    summary: 'Nhận từ khóa chính. Mô tả khéo để đồng đội nhận ra và tìm Gián Điệp.',
+  },
+  uc_undercover: {
+    id: 'uc_undercover',
+    name: 'Gián Điệp',
+    faction: 'evil',
+    factionLabel: 'Phe Gián Điệp',
+    icon: '🕵️',
+    summary: 'Nhận từ khóa gần nghĩa. Hãy hòa nhập và tránh bị phát hiện.',
+  },
+  uc_mrwhite: {
+    id: 'uc_mrwhite',
+    name: 'Mr. White',
+    faction: 'neutral',
+    factionLabel: 'Kẻ Trắng Tay',
+    icon: '❔',
+    summary: 'Không có từ khóa nào! Nghe người khác mô tả để ứng biến và đoán từ khóa.',
+  },
+};
+
+const UNDERCOVER_WORDS = [
+  ['Cà phê', 'Trà sữa'],
+  ['Phở bò', 'Bún bò Huế'],
+  ['Con mèo', 'Con hổ'],
+  ['Xe máy', 'Xe đạp'],
+  ['Mùa hè', 'Mùa xuân'],
+  ['Bóng đá', 'Bóng rổ'],
+  ['Sân bay', 'Nhà ga'],
+  ['Bãi biển', 'Hồ bơi'],
+  ['Bánh mì', 'Xôi xéo'],
+  ['Kính râm', 'Kính cận'],
+  ['Đàn guitar', 'Đàn piano'],
+  ['Bệnh viện', 'Phòng khám'],
+  ['Rạp chiếu phim', 'Sân khấu kịch'],
+  ['Mưa rào', 'Bão tố'],
+  ['Kem ốc quế', 'Sữa chua'],
+  ['Đồng hồ', 'La bàn'],
+  ['Áo khoác', 'Áo mưa'],
+  ['Máy tính bảng', 'Laptop'],
+  ['Sách giấy', 'Truyện tranh'],
+  ['Trà chanh', 'Nước mía'],
+  ['Lẩu thái', 'Đồ nướng'],
+  ['Con ong', 'Con bướm'],
+  ['Mặt trăng', 'Ngôi sao'],
+  ['Công viên', 'Thảo cầm viên'],
+  ['Thư viện', 'Hiệu sách'],
+  ['Gối ôm', 'Chăn bông'],
+  ['Bàn phím', 'Chuột máy tính'],
+  ['Cầu vồng', 'Hoàng hôn'],
+  ['Hành lý', 'Ba lô'],
+  ['Pháo hoa', 'Đèn lồng'],
+];
+
 function getRoleCatalog(gameType) {
   if (gameType === 'werewolf_onenight') return ONENIGHT_ROLES;
   if (gameType === 'werewolf_twofaces') return TWOFACES_ROLES;
   if (gameType === 'avalon') return AVALON_ROLES;
+  if (gameType === 'undercover') return UNDERCOVER_ROLES;
   return ROLES;
 }
 
@@ -383,6 +452,13 @@ function getDefaultCounts(gameType) {
       av_mordred: 0,
       av_oberon: 0,
       av_minion: 0,
+    };
+  }
+  if (gameType === 'undercover') {
+    return {
+      uc_civilian: 4,
+      uc_undercover: 1,
+      uc_mrwhite: 1,
     };
   }
   return {
@@ -428,6 +504,8 @@ module.exports = {
   TWOFACES_ROLES,
   TWOFACES_ABILITIES,
   AVALON_ROLES,
+  UNDERCOVER_ROLES,
+  UNDERCOVER_WORDS,
   PRESETS,
   getRoleCatalog,
   getDefaultCounts,
