@@ -2,7 +2,15 @@ const path = require('path');
 const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
-const { ROLES, PRESETS } = require('./roles');
+const {
+  GAME_MODES,
+  ROLES,
+  ONENIGHT_ROLES,
+  TWOFACES_ROLES,
+  TWOFACES_ABILITIES,
+  AVALON_ROLES,
+  PRESETS,
+} = require('./roles');
 const gm = require('./gameManager');
 
 const app = express();
@@ -14,9 +22,20 @@ const io = new Server(server, {
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Trả về metadata vai trò và các preset gợi ý
+// Trả về metadata các chế độ chơi, vai trò và preset gợi ý
 app.get('/api/meta', (req, res) => {
-  res.json({ roles: ROLES, presets: PRESETS });
+  res.json({
+    modes: GAME_MODES,
+    catalogs: {
+      werewolf_classic: ROLES,
+      werewolf_onenight: ONENIGHT_ROLES,
+      werewolf_twofaces: TWOFACES_ROLES,
+      avalon: AVALON_ROLES,
+    },
+    abilities: TWOFACES_ABILITIES,
+    roles: ROLES,
+    presets: PRESETS,
+  });
 });
 
 // Lấy danh sách tất cả các phòng đang mở
@@ -125,13 +144,25 @@ io.on('connection', (socket) => {
     broadcastRoomState(room);
   });
 
-  socket.on('gm:update_settings', ({ roleCounts }, ack) => {
+  socket.on('gm:update_settings', (payload, ack) => {
     const { roomCode, role } = socket.data || {};
     if (role !== 'gm') return ack?.({ error: 'Chỉ Quản trò mới được chỉnh cài đặt.' });
     const room = gm.getRoom(roomCode);
     if (!room) return ack?.({ error: 'Phòng không tồn tại.' });
 
-    const res = gm.updateSettings(room, roleCounts);
+    const res = gm.updateSettings(room, payload || {});
+    if (res.error) return ack?.({ error: res.error });
+    ack?.({ ok: true });
+    broadcastRoomState(room);
+  });
+
+  socket.on('gm:set_quest', ({ index, result } = {}, ack) => {
+    const { roomCode, role } = socket.data || {};
+    if (role !== 'gm') return ack?.({ error: 'Chỉ Quản trò mới có quyền này.' });
+    const room = gm.getRoom(roomCode);
+    if (!room) return ack?.({ error: 'Phòng không tồn tại.' });
+
+    const res = gm.setQuestResult(room, index, result);
     if (res.error) return ack?.({ error: res.error });
     ack?.({ ok: true });
     broadcastRoomState(room);

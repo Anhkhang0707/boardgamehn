@@ -141,11 +141,31 @@ p {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 16px 18px;
+  text-align: left;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.game-tile:hover {
+  border-color: #4a5264;
+}
+
+.game-tile:focus-visible,
+.btn:focus-visible,
+.filter-btn:focus-visible,
+.seg-btn:focus-visible,
+.preset-btn:focus-visible,
+.role-card:focus-visible,
+.quest-node:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
 }
 
 .game-tile.active-game {
-  border-color: rgba(200, 62, 55, 0.65);
-  background: linear-gradient(180deg, rgba(200, 62, 55, 0.09), var(--surface));
+  border-color: rgba(200, 62, 55, 0.8);
+  background: linear-gradient(180deg, rgba(200, 62, 55, 0.14), var(--surface));
 }
 
 .game-tile.coming-soon {
@@ -263,7 +283,8 @@ p {
   color: #cfc9be;
 }
 
-.field input {
+.field input,
+.field select {
   width: 100%;
   padding: 11px 14px;
   border-radius: 8px;
@@ -275,7 +296,8 @@ p {
   transition: border-color 0.15s ease;
 }
 
-.field input:focus {
+.field input:focus,
+.field select:focus {
   outline: none;
   border-color: var(--gold);
 }
@@ -1114,6 +1136,144 @@ p {
 
 .pass-tag.locked {
   color: #f3c87b;
+}
+
+/* Mode & Sub-mode components */
+.mode-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: var(--surface-2);
+  color: #d7d1c7;
+  border: 1px solid var(--border);
+}
+
+.ability-config-section {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  margin-bottom: 16px;
+}
+
+.sub-section-title {
+  font-family: var(--font-sans);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--gold);
+  margin-bottom: 12px;
+}
+
+.center-cards-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.center-card-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-weight: 600;
+}
+
+.quests-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.quest-node {
+  min-height: 54px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+}
+
+.quest-node.readonly {
+  cursor: default;
+}
+
+.quest-node.success {
+  background: var(--moss-bg);
+  border-color: rgba(61, 153, 112, 0.65);
+  color: #6ee0ac;
+}
+
+.quest-node.fail {
+  background: var(--danger-bg);
+  border-color: rgba(200, 62, 55, 0.7);
+  color: #f38882;
+}
+
+.cards-pair {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
+}
+
+.cards-pair .role-card {
+  max-width: 265px;
+  height: 370px;
+}
+
+.card-moon.ability-moon {
+  background: radial-gradient(circle at 35% 35%, #d6e4ff, #4c6ef5);
+  box-shadow: 0 0 32px rgba(76, 110, 245, 0.45);
+}
+
+.role-card-front.ability {
+  border-color: rgba(125, 162, 255, 0.65);
+  background:
+    radial-gradient(circle at 50% 20%, rgba(76, 110, 245, 0.18), transparent 62%),
+    linear-gradient(170deg, #171d29, #12141a);
+}
+
+.avalon-intel {
+  width: 100%;
+  background: rgba(212, 163, 89, 0.1);
+  border: 1px solid rgba(212, 163, 89, 0.4);
+  border-radius: 10px;
+  padding: 12px 14px;
+  text-align: left;
+  font-size: 0.9rem;
+}
+
+.avalon-intel strong {
+  display: block;
+  color: var(--gold);
+  margin-bottom: 4px;
+}
+
+.player-quests-wrap {
+  width: 100%;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  text-align: left;
+}
+
+.player-quests-wrap h3 {
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin-bottom: 10px;
 }
 
 @media (max-width: 860px) {

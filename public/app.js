@@ -2,7 +2,7 @@ const socket = io();
 
 const STORAGE_KEY = 'boardgamehn_session_v1';
 
-let meta = { roles: {}, presets: [] };
+let meta = { modes: {}, catalogs: {}, abilities: {}, roles: {}, presets: [] };
 let currentState = null;
 let showPin = false;
 let hideRolesOnGM = false;
@@ -67,22 +67,69 @@ function renderPresets() {
   });
 }
 
-// Tự động cân bằng bộ vai trò theo đúng số người chơi đang có trong phòng
-function computeBalancedCounts(playerCount) {
+// Tự động cân bằng bộ vai trò theo chế độ và số người chơi
+function computeBalancedCounts(gameType, playerCount) {
+  const catalog = meta.catalogs[gameType] || meta.roles;
   const counts = {};
-  Object.keys(meta.roles).forEach((id) => {
+  Object.keys(catalog).forEach((id) => {
     counts[id] = 0;
   });
+  if (playerCount <= 0) return { roleCounts: counts };
 
-  if (playerCount <= 0) return counts;
+  if (gameType === 'werewolf_onenight') {
+    const totalCards = playerCount + 3;
+    counts.on_werewolf = 2;
+    counts.on_seer = 1;
+    counts.on_robber = 1;
+    counts.on_troublemaker = 1;
+    if (totalCards >= 7) counts.on_drunk = 1;
+    if (totalCards >= 8) counts.on_insomniac = 1;
+    if (totalCards >= 10) counts.on_minion = 1;
+    const used = Object.values(counts).reduce((a, b) => a + b, 0);
+    counts.on_villager = Math.max(0, totalCards - used);
+    return { roleCounts: counts };
+  }
 
+  if (gameType === 'werewolf_twofaces') {
+    const wolves = Math.max(1, Math.floor(playerCount / 4));
+    counts.tf_werewolf = wolves;
+    counts.tf_villager = Math.max(0, playerCount - wolves);
+
+    const abilityCounts = {};
+    Object.keys(meta.abilities).forEach((id) => {
+      abilityCounts[id] = 0;
+    });
+    if (playerCount >= 2) abilityCounts.ab_seer = 1;
+    if (playerCount >= 4) abilityCounts.ab_guard = 1;
+    if (playerCount >= 6) abilityCounts.ab_witch = 1;
+    if (playerCount >= 8) abilityCounts.ab_hunter = 1;
+    const usedAb = Object.values(abilityCounts).reduce((a, b) => a + b, 0);
+    abilityCounts.ab_none = Math.max(0, playerCount - usedAb);
+    return { roleCounts: counts, abilityCounts };
+  }
+
+  if (gameType === 'avalon') {
+    const evilCount = playerCount <= 6 ? 2 : playerCount <= 9 ? 3 : 4;
+    counts.av_assassin = 1;
+    if (evilCount >= 2) counts.av_morgana = 1;
+    if (evilCount >= 3) counts.av_mordred = 1;
+    if (evilCount >= 4) counts.av_oberon = 1;
+
+    const goodCount = Math.max(0, playerCount - evilCount);
+    if (goodCount >= 1) counts.av_merlin = 1;
+    if (goodCount >= 3) counts.av_percival = 1;
+    const usedGood = (counts.av_merlin || 0) + (counts.av_percival || 0);
+    counts.av_loyal = Math.max(0, goodCount - usedGood);
+    return { roleCounts: counts };
+  }
+
+  // Ma Sói Cổ Điển
   if (playerCount <= 4) {
     counts.werewolf = 1;
     if (playerCount >= 3) counts.seer = 1;
     counts.villager = Math.max(0, playerCount - counts.werewolf - counts.seer);
-    return counts;
+    return { roleCounts: counts };
   }
-
   const wolves = Math.max(1, Math.floor(playerCount / 4));
   counts.werewolf = wolves;
   counts.seer = 1;
@@ -90,18 +137,34 @@ function computeBalancedCounts(playerCount) {
   if (playerCount >= 7) counts.witch = 1;
   if (playerCount >= 9) counts.hunter = 1;
   if (playerCount >= 11) counts.cupid = 1;
-
   const assigned = Object.values(counts).reduce((a, b) => a + b, 0);
   if (assigned > playerCount) {
-    // Giảm bớt vai trò phụ nếu vượt quá
     counts.cupid = 0;
     counts.hunter = 0;
     counts.witch = 0;
   }
   const finalAssigned = Object.values(counts).reduce((a, b) => a + b, 0);
   counts.villager = Math.max(0, playerCount - finalAssigned);
-  return counts;
+  return { roleCounts: counts };
 }
+
+// Chọn game/chế độ ở Sảnh chính đồng bộ với form tạo phòng Quản trò
+function setSelectedMode(mode) {
+  $('gm-game-type').value = mode;
+  document.querySelectorAll('#game-shelf .game-tile').forEach((tile) => {
+    const active = tile.dataset.mode === mode;
+    tile.classList.toggle('active-game', active);
+    tile.setAttribute('aria-pressed', String(active));
+  });
+}
+
+document.querySelectorAll('#game-shelf .game-tile').forEach((tile) => {
+  tile.addEventListener('click', () => setSelectedMode(tile.dataset.mode));
+});
+
+$('gm-game-type').addEventListener('change', (e) => {
+  setSelectedMode(e.target.value);
+});
 
 // Tab chuyển Tạo phòng / Đăng nhập cho Quản trò
 document.querySelectorAll('[data-gm-tab]').forEach((btn) => {
@@ -155,13 +218,14 @@ $('form-create-gm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const gmName = $('gm-create-name').value.trim();
   const gmPin = $('gm-create-pin').value.trim();
+  const gameType = $('gm-game-type').value;
   if (!gmName) return;
 
   try {
     const resp = await fetch('/api/rooms', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ gmName, gmPin, gameType: 'werewolf' }),
+      body: JSON.stringify({ gmName, gmPin, gameType }),
     });
     const data = await resp.json();
     if (!resp.ok) {
@@ -262,10 +326,10 @@ $('btn-auto-balance').addEventListener('click', () => {
     showToast('Chưa có người chơi nào trong phòng để cân bằng.', 'error');
     return;
   }
-  const balanced = computeBalancedCounts(count);
-  socket.emit('gm:update_settings', { roleCounts: balanced }, (res) => {
+  const balanced = computeBalancedCounts(currentState.gameType, count);
+  socket.emit('gm:update_settings', balanced, (res) => {
     if (res?.error) showToast(res.error, 'error');
-    else showToast(`Đã tự động cân bằng vai trò cho ${count} người chơi.`, 'success');
+    else showToast(`Đã tự động cân bằng cho ${count} người chơi.`, 'success');
   });
 });
 
@@ -324,8 +388,23 @@ $('btn-toggle-ready').addEventListener('click', () => {
 });
 
 // Lật thẻ bài bí mật
+function syncAvalonIntelVisibility() {
+  const intelBox = $('player-avalon-intel');
+  if (!intelBox) return;
+  const revealed = $('secret-role-card').classList.contains('revealed');
+  const hasIntel = Boolean(currentState?.avalonIntel && currentState?.status === 'playing');
+  intelBox.classList.toggle('hidden', !(revealed && hasIntel));
+}
+
 $('secret-role-card').addEventListener('click', () => {
   const card = $('secret-role-card');
+  const revealed = card.classList.toggle('revealed');
+  card.setAttribute('aria-pressed', String(revealed));
+  syncAvalonIntelVisibility();
+});
+
+$('secret-ability-card').addEventListener('click', () => {
+  const card = $('secret-ability-card');
   const revealed = card.classList.toggle('revealed');
   card.setAttribute('aria-pressed', String(revealed));
 });
@@ -341,9 +420,10 @@ socket.on('room:state', (state) => {
   } else {
     showScreen('screen-player');
     if (prevStatus !== 'playing' && state.status === 'playing') {
-      // Đảm bảo thẻ bài luôn úp khi ván mới bắt đầu
       $('secret-role-card').classList.remove('revealed');
       $('secret-role-card').setAttribute('aria-pressed', 'false');
+      $('secret-ability-card').classList.remove('revealed');
+      $('secret-ability-card').setAttribute('aria-pressed', 'false');
     }
     renderPlayerView(state);
   }
@@ -354,7 +434,69 @@ socket.on('room:kicked', ({ reason }) => {
   leaveRoom();
 });
 
+function getModeInfo(gameType) {
+  return meta.modes[gameType] || { name: 'Ma Sói', shortName: 'Ma Sói', icon: '🐺' };
+}
+
+function renderCounterList(container, catalog, counts, onUpdate) {
+  container.innerHTML = '';
+  Object.values(catalog).forEach((item) => {
+    const count = counts?.[item.id] || 0;
+    const isEvil = item.faction === 'werewolf' || item.faction === 'evil';
+    const row = document.createElement('div');
+    row.className = 'role-config-item';
+    row.innerHTML = `
+      <div class="role-config-info">
+        <span class="role-config-icon">${item.icon}</span>
+        <div>
+          <span class="role-config-name">${item.name}</span>
+          <span class="role-config-faction ${isEvil ? 'wolf' : ''}">${item.factionLabel}</span>
+        </div>
+      </div>
+      <div class="stepper">
+        <button type="button" data-action="dec" data-id="${item.id}" aria-label="Giảm ${item.name}">-</button>
+        <span>${count}</span>
+        <button type="button" data-action="inc" data-id="${item.id}" aria-label="Tăng ${item.name}">+</button>
+      </div>
+    `;
+    container.appendChild(row);
+  });
+
+  container.querySelectorAll('button[data-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.id;
+      const delta = btn.dataset.action === 'inc' ? 1 : -1;
+      const next = { ...counts };
+      next[id] = Math.max(0, (next[id] || 0) + delta);
+      onUpdate(next);
+    });
+  });
+}
+
+function renderQuestNodes(container, quests, interactive) {
+  container.innerHTML = '';
+  (quests || [null, null, null, null, null]).forEach((q, idx) => {
+    const btn = document.createElement(interactive ? 'button' : 'div');
+    if (interactive) btn.type = 'button';
+    btn.className = `quest-node ${q || ''} ${interactive ? '' : 'readonly'}`;
+    const label = q === 'success' ? 'Thành công' : q === 'fail' ? 'Thất bại' : 'Chưa làm';
+    const icon = q === 'success' ? '✓' : q === 'fail' ? '✕' : '•';
+    btn.innerHTML = `<span>NV ${idx + 1}</span><strong>${icon} ${label}</strong>`;
+    if (interactive) {
+      btn.addEventListener('click', () => {
+        const nextResult = q === null ? 'success' : q === 'success' ? 'fail' : null;
+        socket.emit('gm:set_quest', { index: idx, result: nextResult }, (res) => {
+          if (res?.error) showToast(res.error, 'error');
+        });
+      });
+    }
+    container.appendChild(btn);
+  });
+}
+
 function renderGMView(state) {
+  const mode = getModeInfo(state.gameType);
+  $('gm-mode-badge').textContent = `${mode.icon} ${mode.shortName}`;
   $('gm-room-code').textContent = state.code;
   const hasPass = Boolean(state.gm.hasPass);
   $('btn-toggle-pin').classList.toggle('hidden', !hasPass);
@@ -373,49 +515,46 @@ function renderGMView(state) {
 }
 
 function renderGMLobby(state) {
-  const roleList = $('role-config-list');
-  roleList.innerHTML = '';
+  const isClassic = state.gameType === 'werewolf_classic';
+  const isTwoFaces = state.gameType === 'werewolf_twofaces';
+  const isOneNight = state.gameType === 'werewolf_onenight';
 
-  Object.values(meta.roles).forEach((role) => {
-    const count = state.roleCounts[role.id] || 0;
-    const item = document.createElement('div');
-    item.className = 'role-config-item';
-    item.innerHTML = `
-      <div class="role-config-info">
-        <span class="role-config-icon">${role.icon}</span>
-        <div>
-          <span class="role-config-name">${role.name}</span>
-          <span class="role-config-faction ${role.faction === 'werewolf' ? 'wolf' : ''}">${role.factionLabel}</span>
-        </div>
-      </div>
-      <div class="stepper">
-        <button type="button" data-action="dec" data-role="${role.id}" aria-label="Giảm ${role.name}">-</button>
-        <span>${count}</span>
-        <button type="button" data-action="inc" data-role="${role.id}" aria-label="Tăng ${role.name}">+</button>
-      </div>
-    `;
-    roleList.appendChild(item);
-  });
+  $('presets-row').classList.toggle('hidden', !isClassic);
+  $('ability-config-section').classList.toggle('hidden', !isTwoFaces);
+  $('gm-total-abilities-wrap').classList.toggle('hidden', !isTwoFaces);
 
-  roleList.querySelectorAll('button[data-role]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const roleId = btn.dataset.role;
-      const delta = btn.dataset.action === 'inc' ? 1 : -1;
-      const nextCounts = { ...state.roleCounts };
-      nextCounts[roleId] = Math.max(0, (nextCounts[roleId] || 0) + delta);
-      socket.emit('gm:update_settings', { roleCounts: nextCounts }, (res) => {
-        if (res?.error) showToast(res.error, 'error');
-      });
+  const catalog = meta.catalogs[state.gameType] || meta.roles;
+  renderCounterList($('role-config-list'), catalog, state.roleCounts, (nextRoles) => {
+    socket.emit('gm:update_settings', { roleCounts: nextRoles }, (res) => {
+      if (res?.error) showToast(res.error, 'error');
     });
   });
 
+  if (isTwoFaces) {
+    renderCounterList($('ability-config-list'), meta.abilities, state.abilityCounts, (nextAb) => {
+      socket.emit('gm:update_settings', { abilityCounts: nextAb }, (res) => {
+        if (res?.error) showToast(res.error, 'error');
+      });
+    });
+  }
+
   const playerCount = state.players.length;
   const readyCount = state.players.filter((p) => p.ready).length;
-  const totalRoles = state.totalRoles;
+  const expectedRoles = isOneNight ? playerCount + 3 : playerCount;
+
+  $('gm-total-roles-label').textContent = isOneNight
+    ? `Lá bài đã chọn (cần ${expectedRoles}):`
+    : 'Vai trò đã chọn:';
 
   const rolesEl = $('gm-total-roles');
-  rolesEl.textContent = totalRoles;
-  rolesEl.className = totalRoles === playerCount && playerCount > 0 ? 'match' : 'mismatch';
+  rolesEl.textContent = state.totalRoles;
+  rolesEl.className = state.totalRoles === expectedRoles && playerCount > 0 ? 'match' : 'mismatch';
+
+  if (isTwoFaces) {
+    const abEl = $('gm-total-abilities');
+    abEl.textContent = state.totalAbilities;
+    abEl.className = state.totalAbilities === playerCount && playerCount > 0 ? 'match' : 'mismatch';
+  }
 
   $('gm-total-players').textContent = playerCount;
   $('gm-ready-count').textContent = `${readyCount}/${playerCount}`;
@@ -456,26 +595,62 @@ function renderGMLobby(state) {
 }
 
 function renderGMPlaying(state) {
+  const isAvalon = state.gameType === 'avalon';
+  const isOneNight = state.gameType === 'werewolf_onenight';
+  const isTwoFaces = state.gameType === 'werewolf_twofaces';
   const isNight = state.phase === 'night';
+
   const badge = $('gm-phase-badge');
-  badge.className = `phase-badge ${state.phase}`;
-  badge.textContent = isNight ? `🌙 Đêm ${state.dayCount}` : `☀️ Ngày ${state.dayCount}`;
+  if (isAvalon) {
+    badge.className = 'phase-badge day';
+    badge.textContent = '⚔️ Ván Avalon';
+    $('btn-next-phase').classList.add('hidden');
+  } else {
+    $('btn-next-phase').classList.remove('hidden');
+    badge.className = `phase-badge ${state.phase}`;
+    badge.textContent = isNight ? `🌙 Đêm ${state.dayCount}` : `☀️ Ngày ${state.dayCount}`;
+    $('btn-next-phase').textContent = isNight
+      ? `Chuyển sang Ngày ${state.dayCount}`
+      : `Chuyển sang Đêm ${state.dayCount + 1}`;
+  }
 
-  $('btn-next-phase').textContent = isNight
-    ? `Chuyển sang Ngày ${state.dayCount}`
-    : `Chuyển sang Đêm ${state.dayCount + 1}`;
-
-  const aliveWolves = state.players.filter(
-    (p) => p.alive && p.role?.faction === 'werewolf'
+  const evilCount = state.players.filter(
+    (p) => p.alive && (p.role?.faction === 'werewolf' || p.role?.faction === 'evil')
   ).length;
-  const aliveVillagers = state.players.filter(
-    (p) => p.alive && p.role?.faction === 'village'
+  const goodCount = state.players.filter(
+    (p) => p.alive && (p.role?.faction === 'village' || p.role?.faction === 'good')
   ).length;
 
-  $('gm-faction-stats').innerHTML = `
-    <span>🐺 Sói còn sống: <strong>${aliveWolves}</strong></span>
-    <span>🌾 Dân còn sống: <strong>${aliveVillagers}</strong></span>
-  `;
+  $('gm-faction-stats').innerHTML = isAvalon
+    ? `<span>⚔️ Phe Thiện: <strong>${goodCount}</strong></span><span>🗡️ Phe Ác: <strong>${evilCount}</strong></span>`
+    : `<span>🐺 Sói còn sống: <strong>${evilCount}</strong></span><span>🌾 Dân còn sống: <strong>${goodCount}</strong></span>`;
+
+  // 3 lá giữa bàn cho Ma Sói 1 Đêm
+  $('gm-center-cards-box').classList.toggle('hidden', !isOneNight);
+  if (isOneNight) {
+    const centerList = $('gm-center-cards-list');
+    centerList.innerHTML = '';
+    (state.centerCards || []).forEach((c, idx) => {
+      if (!c) return;
+      const chip = document.createElement('div');
+      chip.className = 'center-card-chip';
+      chip.textContent = hideRolesOnGM ? `Lá ${idx + 1}: ••••••` : `Lá ${idx + 1}: ${c.icon} ${c.name}`;
+      centerList.appendChild(chip);
+    });
+  }
+
+  // 5 nhiệm vụ cho Avalon
+  $('gm-avalon-quests-box').classList.toggle('hidden', !isAvalon);
+  if (isAvalon) {
+    const ok = state.quests.filter((q) => q === 'success').length;
+    const fail = state.quests.filter((q) => q === 'fail').length;
+    $('gm-avalon-score').innerHTML = `<span>Thiện: <strong>${ok}/3</strong></span><span>Ác: <strong>${fail}/3</strong></span>`;
+    renderQuestNodes($('gm-avalon-quests'), state.quests, true);
+  }
+
+  $('filter-evil-btn').textContent = isAvalon ? 'Phe Ác' : 'Phe Sói';
+  $('filter-good-btn').textContent = isAvalon ? 'Phe Thiện' : 'Phe Dân';
+  $('gm-th-ability').classList.toggle('hidden', !isTwoFaces);
 
   renderGMPlayingTable(state);
 }
@@ -483,10 +658,12 @@ function renderGMPlaying(state) {
 function renderGMPlayingTable(state) {
   const tbody = $('gm-playing-table-body');
   tbody.innerHTML = '';
+  const isTwoFaces = state.gameType === 'werewolf_twofaces';
 
   const filtered = state.players.filter((p) => {
-    if (gmFilter === 'werewolf') return p.role?.faction === 'werewolf';
-    if (gmFilter === 'village') return p.role?.faction === 'village';
+    const f = p.role?.faction;
+    if (gmFilter === 'evil') return f === 'werewolf' || f === 'evil';
+    if (gmFilter === 'good') return f === 'village' || f === 'good';
     if (gmFilter === 'dead') return !p.alive;
     return true;
   });
@@ -497,9 +674,12 @@ function renderGMPlayingTable(state) {
     const roleText = hideRolesOnGM
       ? '••••••'
       : `${p.role?.icon || ''} ${p.role?.name || 'Chưa chia'}`;
+    const abilityText = hideRolesOnGM
+      ? '••••••'
+      : `${p.ability?.icon || ''} ${p.ability?.name || '--'}`;
     const factionText = hideRolesOnGM ? '•••' : p.role?.factionLabel || '--';
-    const factionClass =
-      !hideRolesOnGM && p.role?.faction === 'werewolf' ? 'faction-wolf' : 'faction-village';
+    const isEvil = p.role?.faction === 'werewolf' || p.role?.faction === 'evil';
+    const factionClass = !hideRolesOnGM && isEvil ? 'faction-wolf' : 'faction-village';
 
     tr.innerHTML = `
       <td>
@@ -507,6 +687,7 @@ function renderGMPlayingTable(state) {
         <strong>${escapeHtml(p.name)}</strong>
       </td>
       <td><span class="role-cell">${roleText}</span></td>
+      ${isTwoFaces ? `<td><span class="role-cell">${abilityText}</span></td>` : ''}
       <td><span class="${hideRolesOnGM ? '' : factionClass}">${factionText}</span></td>
       <td>
         <span class="status-pill ${p.alive ? 'alive' : 'dead'}">
@@ -533,7 +714,9 @@ function renderGMPlayingTable(state) {
 
 function renderPlayerView(state) {
   const self = state.players.find((p) => p.id === state.selfId);
+  const mode = getModeInfo(state.gameType);
 
+  $('player-mode-badge').textContent = `${mode.icon} ${mode.shortName}`;
   $('player-room-display').textContent = state.code;
   $('player-gm-name').textContent = state.gm.name + (state.gm.connected ? '' : ' (Offline)');
   $('player-display-name').textContent = self ? self.name : '';
@@ -556,16 +739,29 @@ function renderPlayerLobby(state, self) {
   readyBtn.className = isReady ? 'btn btn-ready-active btn-xl' : 'btn btn-primary btn-xl';
 
   $('player-total-roles').textContent = state.totalRoles;
+  const catalog = meta.catalogs[state.gameType] || meta.roles;
   const chips = $('player-deck-chips');
   chips.innerHTML = '';
+
   Object.entries(state.roleCounts).forEach(([roleId, count]) => {
-    if (!count || !meta.roles[roleId]) return;
-    const r = meta.roles[roleId];
+    if (!count || !catalog[roleId]) return;
+    const r = catalog[roleId];
     const chip = document.createElement('span');
     chip.className = 'deck-chip';
     chip.textContent = `${r.icon} ${r.name} ×${count}`;
     chips.appendChild(chip);
   });
+
+  if (state.gameType === 'werewolf_twofaces' && state.abilityCounts) {
+    Object.entries(state.abilityCounts).forEach(([abId, count]) => {
+      if (!count || !meta.abilities[abId]) return;
+      const ab = meta.abilities[abId];
+      const chip = document.createElement('span');
+      chip.className = 'deck-chip';
+      chip.textContent = `${ab.icon} ${ab.name} ×${count}`;
+      chips.appendChild(chip);
+    });
+  }
 
   $('player-lobby-count').textContent = state.players.length;
   const list = $('player-lobby-list');
@@ -587,10 +783,18 @@ function renderPlayerLobby(state, self) {
 }
 
 function renderPlayerPlaying(state, self) {
+  const isAvalon = state.gameType === 'avalon';
+  const isTwoFaces = state.gameType === 'werewolf_twofaces';
   const isNight = state.phase === 'night';
+
   const phaseBadge = $('player-phase-badge');
-  phaseBadge.className = `phase-badge ${state.phase}`;
-  phaseBadge.textContent = isNight ? `🌙 Đêm ${state.dayCount}` : `☀️ Ngày ${state.dayCount}`;
+  if (isAvalon) {
+    phaseBadge.className = 'phase-badge day';
+    phaseBadge.textContent = '⚔️ Ván Avalon';
+  } else {
+    phaseBadge.className = `phase-badge ${state.phase}`;
+    phaseBadge.textContent = isNight ? `🌙 Đêm ${state.dayCount}` : `☀️ Ngày ${state.dayCount}`;
+  }
 
   const aliveBadge = $('player-alive-badge');
   const isAlive = self ? self.alive : true;
@@ -600,11 +804,33 @@ function renderPlayerPlaying(state, self) {
   const role = state.selfRole;
   const front = $('role-card-front');
   if (role) {
-    front.className = `role-card-face role-card-front ${role.faction === 'werewolf' ? 'wolf' : 'village'}`;
+    const isEvil = role.faction === 'werewolf' || role.faction === 'evil';
+    front.className = `role-card-face role-card-front ${isEvil ? 'wolf' : 'village'}`;
     $('card-faction').textContent = role.factionLabel;
     $('card-icon').textContent = role.icon;
     $('card-name').textContent = role.name;
     $('card-summary').textContent = role.summary;
+  }
+
+  // Thẻ thứ 2 (Chức năng) cho Ma Sói 2 Mặt
+  $('secret-ability-card').classList.toggle('hidden', !isTwoFaces);
+  if (isTwoFaces && state.selfAbility) {
+    $('ability-faction').textContent = state.selfAbility.factionLabel;
+    $('ability-icon').textContent = state.selfAbility.icon;
+    $('ability-name').textContent = state.selfAbility.name;
+    $('ability-summary').textContent = state.selfAbility.summary;
+  }
+
+  // Thông tin Avalon (chỉ hiện khi thẻ bài đang lật) + 5 Nhiệm vụ
+  if (state.avalonIntel) {
+    $('avalon-intel-title').textContent = state.avalonIntel.title;
+    $('avalon-intel-hint').textContent = state.avalonIntel.hint;
+  }
+  syncAvalonIntelVisibility();
+
+  $('player-avalon-quests-wrap').classList.toggle('hidden', !isAvalon);
+  if (isAvalon) {
+    renderQuestNodes($('player-avalon-quests'), state.quests, false);
   }
 
   $('player-playing-count').textContent = state.players.length;
@@ -656,7 +882,7 @@ function renderPublicRooms(rooms) {
     const isLobby = r.status === 'lobby';
     card.innerHTML = `
       <div class="room-card-top">
-        <span class="room-card-code">${escapeHtml(r.code)}</span>
+        <span class="room-card-code">${escapeHtml(r.code)} <small style="font-weight:500;color:var(--muted);">• ${escapeHtml(r.modeName || 'Ma Sói')}</small></span>
         <span class="status-pill ${isLobby ? 'ready' : 'dead'}">
           ${isLobby ? 'Đang chờ' : 'Đang chơi'}
         </span>

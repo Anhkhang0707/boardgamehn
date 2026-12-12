@@ -38,31 +38,39 @@
         </p>
       </div>
 
-      <div class="game-shelf" aria-label="Danh sách trò chơi">
-        <article class="game-tile active-game">
+      <div class="game-shelf" id="game-shelf" role="group" aria-label="Chọn chế độ boardgame">
+        <button type="button" class="game-tile active-game" data-mode="werewolf_classic" aria-pressed="true">
           <div class="game-tile-head">
-            <span class="game-icon">🐺</span>
-            <span class="badge badge-live">Đang mở</span>
+            <span class="game-icon" aria-hidden="true">🐺</span>
+            <span class="badge badge-live">Cổ điển</span>
           </div>
-          <h2>Ma Sói (Werewolf)</h2>
-          <p>6–30 người chơi • Phân vai bí mật • Bảng Quản trò</p>
-        </article>
-        <article class="game-tile coming-soon">
+          <h2>Ma Sói Cổ Điển</h2>
+          <p>6–30 người • Đêm &amp; Ngày nhiều lượt</p>
+        </button>
+        <button type="button" class="game-tile" data-mode="werewolf_onenight" aria-pressed="false">
           <div class="game-tile-head">
-            <span class="game-icon">⚔️</span>
-            <span class="badge badge-soon">Sắp ra mắt</span>
+            <span class="game-icon" aria-hidden="true">🌒</span>
+            <span class="badge badge-live">1 Đêm</span>
+          </div>
+          <h2>Ma Sói 1 Đêm</h2>
+          <p>3–10 người • 1 đêm duy nhất • +3 lá giữa bàn</p>
+        </button>
+        <button type="button" class="game-tile" data-mode="werewolf_twofaces" aria-pressed="false">
+          <div class="game-tile-head">
+            <span class="game-icon" aria-hidden="true">🎭</span>
+            <span class="badge badge-live">2 Mặt</span>
+          </div>
+          <h2>Ma Sói 2 Mặt</h2>
+          <p>Mỗi người 2 lá: 1 Vai trò + 1 Chức năng</p>
+        </button>
+        <button type="button" class="game-tile" data-mode="avalon" aria-pressed="false">
+          <div class="game-tile-head">
+            <span class="game-icon" aria-hidden="true">⚔️</span>
+            <span class="badge badge-live">Mới</span>
           </div>
           <h2>Avalon</h2>
-          <p>Suy luận phe phái • Nhiệm vụ</p>
-        </article>
-        <article class="game-tile coming-soon">
-          <div class="game-tile-head">
-            <span class="game-icon">🃏</span>
-            <span class="badge badge-soon">Sắp ra mắt</span>
-          </div>
-          <h2>Codenames</h2>
-          <p>Đoán từ đồng đội • 2 đội trưởng</p>
-        </article>
+          <p>5–10 người • Phe Thiện vs Phe Ác • 5 Nhiệm vụ</p>
+        </button>
       </div>
     </section>
 
@@ -122,6 +130,15 @@
         </div>
 
         <form id="form-create-gm" class="stack-form">
+          <label class="field">
+            <span>Trò chơi / Chế độ</span>
+            <select id="gm-game-type">
+              <option value="werewolf_classic">🐺 Ma Sói Cổ Điển</option>
+              <option value="werewolf_onenight">🌒 Ma Sói 1 Đêm</option>
+              <option value="werewolf_twofaces">🎭 Ma Sói 2 Mặt (Vai trò + Chức năng)</option>
+              <option value="avalon">⚔️ Avalon</option>
+            </select>
+          </label>
           <label class="field">
             <span>Tên Quản trò</span>
             <input
@@ -188,6 +205,7 @@
     <header class="room-topbar">
       <div class="room-topbar-left">
         <span class="role-pill pill-gm">Quản trò</span>
+        <span id="gm-mode-badge" class="mode-pill">Ma Sói</span>
         <div class="room-code-box" id="gm-copy-invite" title="Bấm để sao chép link mời người chơi">
           <span class="room-code-label">Mã phòng</span>
           <strong id="gm-room-code">------</strong>
@@ -222,11 +240,20 @@
 
         <div id="role-config-list" class="role-config-list"></div>
 
+        <div id="ability-config-section" class="ability-config-section hidden">
+          <h3 class="sub-section-title">Bộ lá Chức năng (Lá thứ 2 — Năng lực)</h3>
+          <div id="ability-config-list" class="role-config-list"></div>
+        </div>
+
         <div class="gm-start-bar">
           <div class="balance-summary">
             <div>
-              <span>Vai trò đã chọn:</span>
+              <span id="gm-total-roles-label">Vai trò đã chọn:</span>
               <strong id="gm-total-roles">0</strong>
+            </div>
+            <div id="gm-total-abilities-wrap" class="hidden">
+              <span>Chức năng đã chọn:</span>
+              <strong id="gm-total-abilities">0</strong>
             </div>
             <div>
               <span>Người chơi trong phòng:</span>
@@ -271,16 +298,35 @@
         </div>
       </div>
 
+      <div id="gm-center-cards-box" class="panel hidden" style="margin-bottom: 20px;">
+        <div class="panel-header" style="margin-bottom: 12px;">
+          <h2>3 lá bài úp giữa bàn (Ma Sói 1 Đêm)</h2>
+          <p>Chỉ Quản trò thấy 3 lá bài dư này.</p>
+        </div>
+        <div id="gm-center-cards-list" class="center-cards-row"></div>
+      </div>
+
+      <div id="gm-avalon-quests-box" class="panel hidden" style="margin-bottom: 20px;">
+        <div class="panel-header-row" style="margin-bottom: 12px;">
+          <div>
+            <h2>Tiến trình 5 Nhiệm vụ (Avalon)</h2>
+            <p>Bấm vào từng nhiệm vụ để đánh dấu Thành công / Thất bại.</p>
+          </div>
+          <div id="gm-avalon-score" class="faction-stats"></div>
+        </div>
+        <div id="gm-avalon-quests" class="quests-row"></div>
+      </div>
+
       <div class="panel">
         <div class="panel-header-row">
           <div>
             <h2>Bảng phân vai bí mật (Chỉ Quản trò thấy)</h2>
-            <p>Theo dõi tên người chơi, vai trò được chia và cập nhật trạng thái sống/chết.</p>
+            <p>Theo dõi tên người chơi, vai trò được chia và cập nhật trạng thái.</p>
           </div>
           <div class="filter-tabs" id="gm-role-filters">
             <button type="button" class="filter-btn active" data-filter="all">Tất cả</button>
-            <button type="button" class="filter-btn" data-filter="werewolf">Phe Sói</button>
-            <button type="button" class="filter-btn" data-filter="village">Phe Dân</button>
+            <button type="button" class="filter-btn" data-filter="evil" id="filter-evil-btn">Phe Sói</button>
+            <button type="button" class="filter-btn" data-filter="good" id="filter-good-btn">Phe Dân</button>
             <button type="button" class="filter-btn" data-filter="dead">Đã chết</button>
           </div>
         </div>
@@ -291,6 +337,7 @@
               <tr>
                 <th>Người chơi</th>
                 <th>Vai trò</th>
+                <th id="gm-th-ability" class="hidden">Chức năng</th>
                 <th>Phe</th>
                 <th>Trạng thái</th>
                 <th>Thao tác</th>
@@ -320,6 +367,7 @@
     <header class="room-topbar">
       <div class="room-topbar-left">
         <span class="role-pill pill-player">Người chơi</span>
+        <span id="player-mode-badge" class="mode-pill">Ma Sói</span>
         <div class="room-code-box static">
           <span class="room-code-label">Phòng</span>
           <strong id="player-room-display">------</strong>
@@ -366,21 +414,49 @@
 
         <p class="card-instruction">Chạm vào thẻ bài để lật xem hoặc úp lại giữ bí mật</p>
 
-        <button type="button" id="secret-role-card" class="role-card" aria-pressed="false">
-          <div class="role-card-inner">
-            <div class="role-card-face role-card-back">
-              <div class="card-moon"></div>
-              <span class="card-back-title">Thẻ Bí Mật</span>
-              <span class="card-back-sub">Chạm để lật vai trò của bạn</span>
+        <div class="cards-pair" id="player-cards-pair">
+          <button type="button" id="secret-role-card" class="role-card" aria-pressed="false">
+            <div class="role-card-inner">
+              <div class="role-card-face role-card-back">
+                <div class="card-moon"></div>
+                <span class="card-back-title">Thẻ Vai Trò</span>
+                <span class="card-back-sub">Chạm để lật xem bí mật</span>
+              </div>
+              <div class="role-card-face role-card-front" id="role-card-front">
+                <span class="role-card-faction" id="card-faction">--</span>
+                <div class="role-card-icon" id="card-icon">🐺</div>
+                <h2 class="role-card-name" id="card-name">--</h2>
+                <p class="role-card-summary" id="card-summary">--</p>
+              </div>
             </div>
-            <div class="role-card-face role-card-front" id="role-card-front">
-              <span class="role-card-faction" id="card-faction">--</span>
-              <div class="role-card-icon" id="card-icon">🐺</div>
-              <h2 class="role-card-name" id="card-name">--</h2>
-              <p class="role-card-summary" id="card-summary">--</p>
+          </button>
+
+          <button type="button" id="secret-ability-card" class="role-card hidden" aria-pressed="false">
+            <div class="role-card-inner">
+              <div class="role-card-face role-card-back">
+                <div class="card-moon ability-moon"></div>
+                <span class="card-back-title">Thẻ Chức Năng</span>
+                <span class="card-back-sub">Chạm để lật năng lực của bạn</span>
+              </div>
+              <div class="role-card-face role-card-front ability" id="ability-card-front">
+                <span class="role-card-faction" id="ability-faction">Năng lực</span>
+                <div class="role-card-icon" id="ability-icon">🔮</div>
+                <h2 class="role-card-name" id="ability-name">--</h2>
+                <p class="role-card-summary" id="ability-summary">--</p>
+              </div>
             </div>
-          </div>
-        </button>
+          </button>
+        </div>
+
+        <div id="player-avalon-intel" class="avalon-intel hidden">
+          <strong id="avalon-intel-title">Thông tin bí mật</strong>
+          <p id="avalon-intel-hint"></p>
+        </div>
+
+        <div id="player-avalon-quests-wrap" class="player-quests-wrap hidden">
+          <h3>Tiến trình 5 Nhiệm vụ</h3>
+          <div id="player-avalon-quests" class="quests-row"></div>
+        </div>
       </div>
 
       <div class="panel">

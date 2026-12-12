@@ -1,8 +1,12 @@
 const crypto = require('crypto');
-const { ROLES, DEFAULT_ROLE_COUNTS } = require('./roles');
+const {
+  GAME_MODES,
+  TWOFACES_ABILITIES,
+  getRoleCatalog,
+  getDefaultCounts,
+} = require('./roles');
 
 const rooms = new Map();
-
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 function generateRoomCode() {
@@ -11,10 +15,6 @@ function generateRoomCode() {
     code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
   }
   return rooms.has(code) ? generateRoomCode() : code;
-}
-
-function generatePin() {
-  return String(Math.floor(1000 + Math.random() * 9000));
 }
 
 function shuffleArray(arr) {
@@ -26,11 +26,38 @@ function shuffleArray(arr) {
   return copy;
 }
 
-function createRoom({ gmName, gmPin, gameType = 'werewolf' }) {
+function sumCounts(counts) {
+  if (!counts) return 0;
+  return Object.values(counts).reduce((sum, n) => sum + (Number(n) || 0), 0);
+}
+
+function sanitizeCounts(input, catalog) {
+  const sanitized = {};
+  for (const id of Object.keys(catalog)) {
+    const val = parseInt(input?.[id], 10);
+    sanitized[id] = Number.isFinite(val) && val >= 0 ? Math.min(val, 30) : 0;
+  }
+  return sanitized;
+}
+
+function buildDeck(counts) {
+  const deck = [];
+  for (const [id, count] of Object.entries(counts)) {
+    for (let i = 0; i < count; i++) deck.push(id);
+  }
+  return shuffleArray(deck);
+}
+
+function createRoom({ gmName, gmPin, gameType = 'werewolf_classic' }) {
   const cleanName = (gmName || '').trim().slice(0, 24);
   if (!cleanName) {
     return { error: 'Vui lòng nhập tên Quản trò.' };
   }
+
+  const mode = GAME_MODES[gameType] ? gameType : 'werewolf_classic';
+  const defaults = getDefaultCounts(mode);
+  const roleCounts = mode === 'werewolf_twofaces' ? { ...defaults.roleCounts } : { ...defaults };
+  const abilityCounts = mode === 'werewolf_twofaces' ? { ...defaults.abilityCounts } : null;
 
   const code = generateRoomCode();
   const pin = (gmPin || '').trim();
@@ -38,7 +65,7 @@ function createRoom({ gmName, gmPin, gameType = 'werewolf' }) {
 
   const room = {
     code,
-    gameType,
+    gameType: mode,
     status: 'lobby', // 'lobby' | 'playing'
     phase: 'night', // 'night' | 'day'
     dayCount: 1,
@@ -50,8 +77,11 @@ function createRoom({ gmName, gmPin, gameType = 'werewolf' }) {
       socketId: null,
       connected: false,
     },
-    roleCounts: { ...DEFAULT_ROLE_COUNTS },
-    players: [], // { id, token, name, ready, alive, roleId, socketId, connected, joinedAt }
+    roleCounts,
+    abilityCounts,
+    centerCards: [], // Dùng cho Ma Sói 1 Đêm (3 lá giữa bàn)
+    quests: [null, null, null, null, null], // Dùng cho Avalon ('success' | 'fail' | null)
+    players: [],
   };
 
   rooms.set(code, room);
@@ -85,7 +115,6 @@ function joinAsPlayer({ code, name, pin, playerToken }) {
     return { error: 'Không tìm thấy phòng. Vui lòng kiểm tra lại mã phòng.' };
   }
 
-  // Khôi phục phiên nếu có playerToken hợp lệ
   if (playerToken) {
     const existingByToken = room.players.find((p) => p.token === playerToken);
     if (existingByToken) {
@@ -93,7 +122,6 @@ function joinAsPlayer({ code, name, pin, playerToken }) {
     }
   }
 
-  // Kiểm tra mật khẩu nếu phòng có đặt pass
   if (room.gm.pin && String(pin || '').trim() !== room.gm.pin) {
     return {
       error: 'Phòng này có đặt mật khẩu. Vui lòng nhập đúng mã PIN/pass phòng.',
@@ -113,7 +141,6 @@ function joinAsPlayer({ code, name, pin, playerToken }) {
     if (duplicate.connected) {
       return { error: `Tên "${cleanName}" đã có người dùng trong phòng. Hãy chọn tên khác.` };
     }
-    // Nếu người chơi cũ bị rớt mạng, cho phép nhận lại chỗ
     return { room, player: duplicate, restored: true };
   }
 
@@ -128,6 +155,7 @@ function joinAsPlayer({ code, name, pin, playerToken }) {
     ready: false,
     alive: true,
     roleId: null,
+    abilityId: null,
     socketId: null,
     connected: false,
     joinedAt: Date.now(),
@@ -137,24 +165,17 @@ function joinAsPlayer({ code, name, pin, playerToken }) {
   return { room, player, restored: false };
 }
 
-function getTotalConfiguredRoles(roleCounts) {
-  return Object.values(roleCounts).reduce((sum, n) => sum + (Number(n) || 0), 0);
-}
-
-function updateSettings(room, roleCounts) {
-  if (!roleCounts || typeof roleCounts !== 'object') {
-    return { error: 'Dữ liệu cài đặt vai trò không hợp lệ.' };
-  }
+function updateSettings(room, { roleCounts, abilityCounts }) {
   if (room.status !== 'lobby') {
     return { error: 'Chỉ có thể chỉnh cài đặt vai trò khi đang ở phòng chờ.' };
   }
-
-  const sanitized = {};
-  for (const roleId of Object.keys(ROLES)) {
-    const val = parseInt(roleCounts[roleId], 10);
-    sanitized[roleId] = Number.isFinite(val) && val >= 0 ? Math.min(val, 30) : 0;
+  const catalog = getRoleCatalog(room.gameType);
+  if (roleCounts && typeof roleCounts === 'object') {
+    room.roleCounts = sanitizeCounts(roleCounts, catalog);
   }
-  room.roleCounts = sanitized;
+  if (room.gameType === 'werewolf_twofaces' && abilityCounts && typeof abilityCounts === 'object') {
+    room.abilityCounts = sanitizeCounts(abilityCounts, TWOFACES_ABILITIES);
+  }
   return { ok: true };
 }
 
@@ -166,39 +187,52 @@ function startGame(room, { force = false } = {}) {
     return { error: 'Chưa có người chơi nào trong phòng.' };
   }
 
-  const totalRoles = getTotalConfiguredRoles(room.roleCounts);
-  if (totalRoles !== room.players.length) {
+  const playerCount = room.players.length;
+  const totalRoles = sumCounts(room.roleCounts);
+
+  if (room.gameType === 'werewolf_onenight') {
+    if (totalRoles !== playerCount + 3) {
+      return {
+        error: `Ma Sói 1 Đêm cần số lá bài (${totalRoles}) bằng số người chơi + 3 lá giữa bàn (${playerCount + 3}).`,
+      };
+    }
+  } else if (totalRoles !== playerCount) {
     return {
-      error: `Số vai trò đã cài đặt (${totalRoles}) phải bằng số người chơi trong phòng (${room.players.length}).`,
+      error: `Số vai trò đã cài đặt (${totalRoles}) phải bằng số người chơi trong phòng (${playerCount}).`,
     };
+  }
+
+  if (room.gameType === 'werewolf_twofaces') {
+    const totalAbilities = sumCounts(room.abilityCounts);
+    if (totalAbilities !== playerCount) {
+      return {
+        error: `Số lá Chức năng (${totalAbilities}) phải bằng số người chơi (${playerCount}).`,
+      };
+    }
   }
 
   if (!force) {
     const notReady = room.players.filter((p) => !p.ready);
     if (notReady.length > 0) {
       const names = notReady.map((p) => p.name).join(', ');
-      return {
-        error: `Còn ${notReady.length} người chơi chưa sẵn sàng: ${names}.`,
-      };
+      return { error: `Còn ${notReady.length} người chơi chưa sẵn sàng: ${names}.` };
     }
   }
 
-  // Tạo bộ bài vai trò theo cấu hình và trộn ngẫu nhiên
-  const deck = [];
-  for (const [roleId, count] of Object.entries(room.roleCounts)) {
-    for (let i = 0; i < count; i++) {
-      deck.push(roleId);
-    }
-  }
-  const shuffledDeck = shuffleArray(deck);
+  const roleDeck = buildDeck(room.roleCounts);
+  const abilityDeck =
+    room.gameType === 'werewolf_twofaces' ? buildDeck(room.abilityCounts) : null;
 
   room.players.forEach((player, idx) => {
-    player.roleId = shuffledDeck[idx];
+    player.roleId = roleDeck[idx];
+    player.abilityId = abilityDeck ? abilityDeck[idx] : null;
     player.alive = true;
   });
 
+  room.centerCards = room.gameType === 'werewolf_onenight' ? roleDeck.slice(playerCount) : [];
+  room.quests = room.gameType === 'avalon' ? [null, null, null, null, null] : room.quests;
   room.status = 'playing';
-  room.phase = 'night';
+  room.phase = room.gameType === 'avalon' ? 'day' : 'night';
   room.dayCount = 1;
 
   return { ok: true };
@@ -208,10 +242,13 @@ function resetToLobby(room) {
   room.status = 'lobby';
   room.phase = 'night';
   room.dayCount = 1;
+  room.centerCards = [];
+  room.quests = [null, null, null, null, null];
   room.players.forEach((p) => {
     p.ready = false;
     p.alive = true;
     p.roleId = null;
+    p.abilityId = null;
   });
   return { ok: true };
 }
@@ -234,6 +271,18 @@ function nextPhase(room) {
   return { ok: true };
 }
 
+function setQuestResult(room, index, result) {
+  if (room.gameType !== 'avalon' || room.status !== 'playing') {
+    return { error: 'Chỉ áp dụng cho ván Avalon đang diễn ra.' };
+  }
+  if (index < 0 || index >= 5) return { error: 'Nhiệm vụ không hợp lệ.' };
+  if (![null, 'success', 'fail'].includes(result)) {
+    return { error: 'Kết quả nhiệm vụ không hợp lệ.' };
+  }
+  room.quests[index] = result;
+  return { ok: true };
+}
+
 function kickPlayer(room, playerId) {
   const idx = room.players.findIndex((p) => p.id === playerId);
   if (idx === -1) return { error: 'Không tìm thấy người chơi.' };
@@ -241,22 +290,71 @@ function kickPlayer(room, playerId) {
   return { ok: true, removed };
 }
 
+function computeAvalonIntel(room, self) {
+  if (room.gameType !== 'avalon' || room.status !== 'playing' || !self?.roleId) return null;
+  const catalog = getRoleCatalog('avalon');
+
+  if (self.roleId === 'av_merlin') {
+    const seen = room.players
+      .filter((p) => p.id !== self.id && catalog[p.roleId]?.faction === 'evil' && p.roleId !== 'av_mordred')
+      .map((p) => p.name);
+    return {
+      title: 'Tầm nhìn của Merlin',
+      hint: seen.length
+        ? `Những người thuộc Phe Ác (trừ Mordred): ${seen.join(', ')}`
+        : 'Không phát hiện người thuộc Phe Ác nào (có thể Mordred đang ẩn thân).',
+    };
+  }
+
+  if (self.roleId === 'av_percival') {
+    const seen = room.players
+      .filter((p) => p.roleId === 'av_merlin' || p.roleId === 'av_morgana')
+      .map((p) => p.name);
+    return {
+      title: 'Tầm nhìn của Percival',
+      hint: seen.length
+        ? `Merlin / Morgana nằm trong số: ${seen.join(', ')}`
+        : 'Không có Merlin hay Morgana trong ván này.',
+    };
+  }
+
+  if (catalog[self.roleId]?.faction === 'evil' && self.roleId !== 'av_oberon') {
+    const allies = room.players
+      .filter((p) => p.id !== self.id && catalog[p.roleId]?.faction === 'evil' && p.roleId !== 'av_oberon')
+      .map((p) => p.name);
+    return {
+      title: 'Đồng bọn Phe Ác',
+      hint: allies.length
+        ? `Đồng đội của bạn (trừ Oberon): ${allies.join(', ')}`
+        : 'Bạn là Phe Ác duy nhất lộ diện (hoặc đồng bọn là Oberon).',
+    };
+  }
+
+  return null;
+}
+
 function listRooms() {
   return Array.from(rooms.values())
     .sort((a, b) => b.createdAt - a.createdAt)
-    .map((room) => ({
-      code: room.code,
-      gameType: room.gameType,
-      gmName: room.gm.name,
-      status: room.status,
-      playerCount: room.players.length,
-      setupCount: getTotalConfiguredRoles(room.roleCounts),
-      hasPass: Boolean(room.gm.pin),
-      createdAt: room.createdAt,
-    }));
+    .map((room) => {
+      const totalRoles = sumCounts(room.roleCounts);
+      const setupCount = room.gameType === 'werewolf_onenight' ? Math.max(0, totalRoles - 3) : totalRoles;
+      return {
+        code: room.code,
+        gameType: room.gameType,
+        modeName: GAME_MODES[room.gameType]?.shortName || 'Ma Sói',
+        gmName: room.gm.name,
+        status: room.status,
+        playerCount: room.players.length,
+        setupCount,
+        hasPass: Boolean(room.gm.pin),
+        createdAt: room.createdAt,
+      };
+    });
 }
 
 function serializeRoomForGM(room) {
+  const catalog = getRoleCatalog(room.gameType);
   return {
     code: room.code,
     gameType: room.gameType,
@@ -271,19 +369,25 @@ function serializeRoomForGM(room) {
       connected: room.gm.connected,
     },
     roleCounts: room.roleCounts,
-    totalRoles: getTotalConfiguredRoles(room.roleCounts),
+    abilityCounts: room.abilityCounts,
+    totalRoles: sumCounts(room.roleCounts),
+    totalAbilities: sumCounts(room.abilityCounts),
+    centerCards: room.centerCards.map((id) => catalog[id] || null),
+    quests: room.quests,
     players: room.players.map((p) => ({
       id: p.id,
       name: p.name,
       ready: p.ready,
       alive: p.alive,
       connected: p.connected,
-      role: p.roleId ? ROLES[p.roleId] : null,
+      role: p.roleId ? catalog[p.roleId] : null,
+      ability: p.abilityId ? TWOFACES_ABILITIES[p.abilityId] : null,
     })),
   };
 }
 
 function serializeRoomForPlayer(room, playerId) {
+  const catalog = getRoleCatalog(room.gameType);
   const self = room.players.find((p) => p.id === playerId);
   return {
     code: room.code,
@@ -293,14 +397,18 @@ function serializeRoomForPlayer(room, playerId) {
     dayCount: room.dayCount,
     viewerRole: 'player',
     selfId: playerId,
-    selfRole: self && self.roleId ? ROLES[self.roleId] : null,
+    selfRole: self && self.roleId ? catalog[self.roleId] : null,
+    selfAbility: self && self.abilityId ? TWOFACES_ABILITIES[self.abilityId] : null,
+    avalonIntel: computeAvalonIntel(room, self),
     gm: {
       name: room.gm.name,
       connected: room.gm.connected,
     },
     roleCounts: room.roleCounts,
-    totalRoles: getTotalConfiguredRoles(room.roleCounts),
-    // Tuyệt đối không gửi roleId của người chơi khác xuống client người chơi
+    abilityCounts: room.abilityCounts,
+    totalRoles: sumCounts(room.roleCounts),
+    totalAbilities: sumCounts(room.abilityCounts),
+    quests: room.quests,
     players: room.players.map((p) => ({
       id: p.id,
       name: p.name,
@@ -322,6 +430,7 @@ module.exports = {
   resetToLobby,
   toggleAlive,
   nextPhase,
+  setQuestResult,
   kickPlayer,
   serializeRoomForGM,
   serializeRoomForPlayer,
