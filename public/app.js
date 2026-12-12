@@ -115,21 +115,19 @@ document.querySelectorAll('[data-gm-tab]').forEach((btn) => {
 });
 
 // Người chơi tham gia
-$('form-join-player').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const name = $('player-name').value.trim();
-  const code = $('player-room-code').value.trim().toUpperCase();
-  if (!name || !code) return;
-
+function submitPlayerJoin({ code, name, pin }) {
   const existing = loadSession();
   const playerToken =
     existing && existing.role === 'player' && existing.code === code
       ? existing.playerToken
       : undefined;
 
-  socket.emit('auth:join_player', { code, name, playerToken }, (res) => {
+  socket.emit('auth:join_player', { code, name, pin, playerToken }, (res) => {
     if (res?.error) {
       showToast(res.error, 'error');
+      if (res.needPass) {
+        $('player-room-pin').focus();
+      }
       return;
     }
     saveSession({
@@ -141,6 +139,15 @@ $('form-join-player').addEventListener('submit', (e) => {
     updateUrlRoomParam(res.code);
     showToast(`Chào mừng ${name} vào phòng ${res.code}!`, 'success');
   });
+}
+
+$('form-join-player').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('player-name').value.trim();
+  const code = $('player-room-code').value.trim().toUpperCase();
+  const pin = $('player-room-pin').value.trim();
+  if (!name || !code) return;
+  submitPlayerJoin({ code, name, pin });
 });
 
 // Quản trò tạo phòng mới
@@ -174,7 +181,8 @@ $('form-create-gm').addEventListener('submit', async (e) => {
         name: data.gmName,
       });
       updateUrlRoomParam(data.code);
-      showToast(`Đã tạo phòng ${data.code}. PIN Quản trò: ${data.gmPin}`, 'success');
+      const passMsg = data.hasPass ? `Mật khẩu phòng: ${data.gmPin}` : 'Phòng mở (không có pass)';
+      showToast(`Đã tạo phòng ${data.code}. ${passMsg}`, 'success');
     });
   } catch {
     showToast('Lỗi kết nối tới máy chủ.', 'error');
@@ -348,7 +356,9 @@ socket.on('room:kicked', ({ reason }) => {
 
 function renderGMView(state) {
   $('gm-room-code').textContent = state.code;
-  $('gm-room-pin').textContent = showPin ? state.gm.pin : '****';
+  const hasPass = Boolean(state.gm.hasPass);
+  $('btn-toggle-pin').classList.toggle('hidden', !hasPass);
+  $('gm-room-pin').textContent = hasPass ? (showPin ? state.gm.pin : '****') : 'Không pass';
   $('gm-display-name').textContent = state.gm.name;
 
   const isLobby = state.status === 'lobby';
@@ -625,9 +635,100 @@ function escapeHtml(str) {
     .replaceAll("'", '&#39;');
 }
 
+// Danh sách phòng công khai ở sảnh chính
+function renderPublicRooms(rooms) {
+  const list = $('public-rooms-list');
+  const countEl = $('public-rooms-count');
+  if (!list || !countEl) return;
+
+  countEl.textContent = rooms.length;
+  list.innerHTML = '';
+
+  if (rooms.length === 0) {
+    list.innerHTML =
+      '<p class="public-room-empty">Hiện chưa có phòng nào được tạo. Quản trò hãy tạo phòng mới ở phía trên.</p>';
+    return;
+  }
+
+  rooms.forEach((r) => {
+    const card = document.createElement('article');
+    card.className = 'room-card-item';
+    const isLobby = r.status === 'lobby';
+    card.innerHTML = `
+      <div class="room-card-top">
+        <span class="room-card-code">${escapeHtml(r.code)}</span>
+        <span class="status-pill ${isLobby ? 'ready' : 'dead'}">
+          ${isLobby ? 'Đang chờ' : 'Đang chơi'}
+        </span>
+      </div>
+      <div class="room-card-meta">
+        <span>Quản trò: <strong>${escapeHtml(r.gmName)}</strong></span>
+        <span>Hiện có: <strong>${r.playerCount} người</strong></span>
+        <span>Quản trò set up: <strong>${r.setupCount} người</strong></span>
+      </div>
+      <div class="room-card-footer">
+        <span class="pass-tag ${r.hasPass ? 'locked' : 'open'}">
+          ${r.hasPass ? '🔒 Có pass' : '🔓 Không pass'}
+        </span>
+        <button type="button" class="btn btn-primary btn-sm" data-join-code="${escapeHtml(r.code)}" data-has-pass="${r.hasPass ? '1' : '0'}">
+          ${isLobby ? 'Tham gia' : 'Đã bắt đầu'}
+        </button>
+      </div>
+    `;
+    list.appendChild(card);
+  });
+
+  list.querySelectorAll('button[data-join-code]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const code = btn.dataset.joinCode;
+      const hasPass = btn.dataset.hasPass === '1';
+      $('player-room-code').value = code;
+
+      const name = $('player-name').value.trim();
+      if (!name) {
+        showToast(`Đã chọn phòng ${code}. Hãy nhập tên của bạn để vào phòng.`, 'info');
+        $('player-name').focus();
+        return;
+      }
+
+      const pin = $('player-room-pin').value.trim();
+      if (hasPass && !pin) {
+        showToast(`Phòng ${code} có mật khẩu. Vui lòng nhập mật khẩu phòng rồi bấm Vào phòng.`, 'info');
+        $('player-room-pin').focus();
+        return;
+      }
+
+      submitPlayerJoin({ code, name, pin });
+    });
+  });
+}
+
+async function fetchRooms() {
+  try {
+    const res = await fetch('/api/rooms');
+    const data = await res.json();
+    if (Array.isArray(data.rooms)) {
+      renderPublicRooms(data.rooms);
+    }
+  } catch {
+    // Bỏ qua nếu mạng chập chờn, socket sẽ cập nhật lại
+  }
+}
+
+$('btn-refresh-rooms').addEventListener('click', () => {
+  fetchRooms();
+  showToast('Đã làm mới danh sách phòng.', 'info');
+});
+
+socket.on('rooms:updated', (rooms) => {
+  if (Array.isArray(rooms)) {
+    renderPublicRooms(rooms);
+  }
+});
+
 // Tự động điền mã phòng từ URL (?room=XXXXXX) & khôi phục phiên nếu có
 async function bootstrap() {
-  await fetchMeta();
+  await Promise.all([fetchMeta(), fetchRooms()]);
 
   const params = new URLSearchParams(window.location.search);
   const urlRoom = (params.get('room') || '').trim().toUpperCase();

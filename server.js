@@ -19,6 +19,11 @@ app.get('/api/meta', (req, res) => {
   res.json({ roles: ROLES, presets: PRESETS });
 });
 
+// Lấy danh sách tất cả các phòng đang mở
+app.get('/api/rooms', (req, res) => {
+  res.json({ rooms: gm.listRooms() });
+});
+
 // Kiểm tra phòng tồn tại
 app.get('/api/rooms/:code', (req, res) => {
   const room = gm.getRoom(req.params.code);
@@ -31,6 +36,8 @@ app.get('/api/rooms/:code', (req, res) => {
     status: room.status,
     gmName: room.gm.name,
     playerCount: room.players.length,
+    setupCount: Object.values(room.roleCounts).reduce((a, b) => a + (Number(b) || 0), 0),
+    hasPass: Boolean(room.gm.pin),
   });
 });
 
@@ -41,10 +48,12 @@ app.post('/api/rooms', (req, res) => {
   if (result.error) {
     return res.status(400).json({ error: result.error });
   }
+  io.emit('rooms:updated', gm.listRooms());
   res.json({
     code: result.room.code,
     gmToken: result.gmToken,
     gmPin: result.room.gm.pin,
+    hasPass: Boolean(result.room.gm.pin),
     gmName: result.room.gm.name,
   });
 });
@@ -59,9 +68,16 @@ function broadcastRoomState(room) {
       io.to(player.socketId).emit('room:state', gm.serializeRoomForPlayer(room, player.id));
     }
   }
+  io.emit('rooms:updated', gm.listRooms());
 }
 
 io.on('connection', (socket) => {
+  socket.emit('rooms:updated', gm.listRooms());
+
+  socket.on('rooms:list', (_, ack) => {
+    ack?.({ rooms: gm.listRooms() });
+  });
+
   socket.on('auth:join_gm', (payload, ack) => {
     const result = gm.joinAsGM(payload || {});
     if (result.error) {
@@ -81,7 +97,7 @@ io.on('connection', (socket) => {
   socket.on('auth:join_player', (payload, ack) => {
     const result = gm.joinAsPlayer(payload || {});
     if (result.error) {
-      return ack?.({ error: result.error });
+      return ack?.({ error: result.error, needPass: Boolean(result.needPass) });
     }
     const { room, player } = result;
     player.socketId = socket.id;

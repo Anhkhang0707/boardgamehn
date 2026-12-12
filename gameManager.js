@@ -33,7 +33,7 @@ function createRoom({ gmName, gmPin, gameType = 'werewolf' }) {
   }
 
   const code = generateRoomCode();
-  const pin = (gmPin || '').trim() || generatePin();
+  const pin = (gmPin || '').trim();
   const gmToken = crypto.randomUUID();
 
   const room = {
@@ -68,17 +68,18 @@ function joinAsGM({ code, pin, gmToken }) {
   if (!room) {
     return { error: 'Không tìm thấy phòng với mã này.' };
   }
+  const hasPass = Boolean(room.gm.pin);
   const validByToken = gmToken && gmToken === room.gm.token;
-  const validByPin = pin && String(pin).trim() === room.gm.pin;
+  const validByPin = !hasPass || (pin !== undefined && String(pin).trim() === room.gm.pin);
 
   if (!validByToken && !validByPin) {
-    return { error: 'Mã PIN Quản trò không chính xác.' };
+    return { error: 'Mã PIN / Mật khẩu Quản trò không chính xác.' };
   }
 
   return { room, gmToken: room.gm.token };
 }
 
-function joinAsPlayer({ code, name, playerToken }) {
+function joinAsPlayer({ code, name, pin, playerToken }) {
   const room = getRoom(code);
   if (!room) {
     return { error: 'Không tìm thấy phòng. Vui lòng kiểm tra lại mã phòng.' };
@@ -90,6 +91,14 @@ function joinAsPlayer({ code, name, playerToken }) {
     if (existingByToken) {
       return { room, player: existingByToken, restored: true };
     }
+  }
+
+  // Kiểm tra mật khẩu nếu phòng có đặt pass
+  if (room.gm.pin && String(pin || '').trim() !== room.gm.pin) {
+    return {
+      error: 'Phòng này có đặt mật khẩu. Vui lòng nhập đúng mã PIN/pass phòng.',
+      needPass: true,
+    };
   }
 
   const cleanName = (name || '').trim().slice(0, 24);
@@ -232,6 +241,21 @@ function kickPlayer(room, playerId) {
   return { ok: true, removed };
 }
 
+function listRooms() {
+  return Array.from(rooms.values())
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .map((room) => ({
+      code: room.code,
+      gameType: room.gameType,
+      gmName: room.gm.name,
+      status: room.status,
+      playerCount: room.players.length,
+      setupCount: getTotalConfiguredRoles(room.roleCounts),
+      hasPass: Boolean(room.gm.pin),
+      createdAt: room.createdAt,
+    }));
+}
+
 function serializeRoomForGM(room) {
   return {
     code: room.code,
@@ -243,6 +267,7 @@ function serializeRoomForGM(room) {
     gm: {
       name: room.gm.name,
       pin: room.gm.pin,
+      hasPass: Boolean(room.gm.pin),
       connected: room.gm.connected,
     },
     roleCounts: room.roleCounts,
@@ -289,6 +314,7 @@ function serializeRoomForPlayer(room, playerId) {
 module.exports = {
   createRoom,
   getRoom,
+  listRooms,
   joinAsGM,
   joinAsPlayer,
   updateSettings,

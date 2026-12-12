@@ -1041,6 +1041,81 @@ p {
   border-left-color: var(--moss);
 }
 
+/* Public Rooms Directory */
+.rooms-directory-panel {
+  margin-top: 22px;
+}
+
+.public-rooms-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.public-room-empty {
+  color: var(--muted);
+  font-size: 0.92rem;
+  padding: 12px 0;
+}
+
+.room-card-item {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.room-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.room-card-code {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+}
+
+.room-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.room-card-meta strong {
+  color: var(--text);
+}
+
+.room-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(42, 48, 60, 0.7);
+}
+
+.pass-tag {
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.pass-tag.open {
+  color: #5fd39f;
+}
+
+.pass-tag.locked {
+  color: #f3c87b;
+}
+
 @media (max-width: 860px) {
   .entry-grid,
   .gm-grid,

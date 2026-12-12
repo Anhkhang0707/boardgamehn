@@ -90,10 +90,19 @@
             <input
               type="text"
               id="player-room-code"
-              placeholder="Ví dụ: WOLF84"
+              placeholder="Ví dụ: WOLF84 (hoặc chọn từ danh sách bên dưới)"
               maxlength="8"
               required
               class="uppercase-input"
+            />
+          </label>
+          <label class="field">
+            <span>Mật khẩu phòng (nếu phòng có pass)</span>
+            <input
+              type="password"
+              id="player-room-pin"
+              placeholder="Để trống nếu phòng không có pass"
+              maxlength="12"
             />
           </label>
           <button type="submit" class="btn btn-primary btn-lg">Vào phòng Ma Sói</button>
@@ -124,11 +133,11 @@
             />
           </label>
           <label class="field">
-            <span>Mã PIN Quản trò (tùy chọn, dùng để đăng nhập lại)</span>
+            <span>Mã PIN / Mật khẩu phòng (tùy chọn)</span>
             <input
               type="text"
               id="gm-create-pin"
-              placeholder="Để trống để tự tạo 4 số ngẫu nhiên"
+              placeholder="Để trống nếu không cần pass vào phòng"
               maxlength="12"
             />
           </label>
@@ -148,18 +157,29 @@
             />
           </label>
           <label class="field">
-            <span>Mã PIN Quản trò</span>
+            <span>Mã PIN / Mật khẩu phòng</span>
             <input
               type="password"
               id="gm-login-pin"
-              placeholder="Nhập mã PIN của phòng"
+              placeholder="Để trống nếu phòng không có pass"
               maxlength="12"
-              required
             />
           </label>
           <button type="submit" class="btn btn-gold btn-lg">Đăng nhập Quản trò</button>
         </form>
       </div>
+    </section>
+
+    <!-- Danh sách tất cả các phòng đang được tạo -->
+    <section class="panel rooms-directory-panel">
+      <div class="panel-header-row">
+        <div>
+          <h2>Danh sách phòng đang mở (<span id="public-rooms-count">0</span>)</h2>
+          <p>Người chơi có thể xem thông tin phòng, số người hiện tại, số người Quản trò đang set up và chọn vào phòng trực tiếp.</p>
+        </div>
+        <button type="button" id="btn-refresh-rooms" class="btn btn-secondary btn-sm">Làm mới</button>
+      </div>
+      <div id="public-rooms-list" class="public-rooms-list"></div>
     </section>
   </main>
 
@@ -281,6 +301,18 @@
         </div>
       </div>
     </section>
+
+    <!-- Danh sách tất cả các phòng đang được tạo -->
+    <section class="panel rooms-directory-panel">
+      <div class="panel-header-row">
+        <div>
+          <h2>Danh sách phòng đang mở (<span id="public-rooms-count">0</span>)</h2>
+          <p>Người chơi có thể xem thông tin phòng, số người hiện tại, số người Quản trò đang set up và chọn vào phòng trực tiếp.</p>
+        </div>
+        <button type="button" id="btn-refresh-rooms" class="btn btn-secondary btn-sm">Làm mới</button>
+      </div>
+      <div id="public-rooms-list" class="public-rooms-list"></div>
+    </section>
   </main>
 
   <!-- MÀN HÌNH 3: PHÒNG NGƯỜI CHƠI -->
@@ -358,6 +390,18 @@
         </div>
         <ul id="player-playing-list" class="player-list"></ul>
       </div>
+    </section>
+
+    <!-- Danh sách tất cả các phòng đang được tạo -->
+    <section class="panel rooms-directory-panel">
+      <div class="panel-header-row">
+        <div>
+          <h2>Danh sách phòng đang mở (<span id="public-rooms-count">0</span>)</h2>
+          <p>Người chơi có thể xem thông tin phòng, số người hiện tại, số người Quản trò đang set up và chọn vào phòng trực tiếp.</p>
+        </div>
+        <button type="button" id="btn-refresh-rooms" class="btn btn-secondary btn-sm">Làm mới</button>
+      </div>
+      <div id="public-rooms-list" class="public-rooms-list"></div>
     </section>
   </main>
 
