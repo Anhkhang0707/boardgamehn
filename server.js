@@ -1,0 +1,218 @@
+const path = require('path');
+const http = require('http');
+const express = require('express');
+const { Server } = require('socket.io');
+const { ROLES, PRESETS } = require('./roles');
+const gm = require('./gameManager');
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: { origin: '*' },
+});
+
+app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
+
+// Trả về metadata vai trò và các preset gợi ý
+app.get('/api/meta', (req, res) => {
+  res.json({ roles: ROLES, presets: PRESETS });
+});
+
+// Kiểm tra phòng tồn tại
+app.get('/api/rooms/:code', (req, res) => {
+  const room = gm.getRoom(req.params.code);
+  if (!room) {
+    return res.status(404).json({ error: 'Không tìm thấy phòng với mã này.' });
+  }
+  res.json({
+    code: room.code,
+    gameType: room.gameType,
+    status: room.status,
+    gmName: room.gm.name,
+    playerCount: room.players.length,
+  });
+});
+
+// Tạo phòng mới với tư cách Quản trò
+app.post('/api/rooms', (req, res) => {
+  const { gmName, gmPin, gameType } = req.body || {};
+  const result = gm.createRoom({ gmName, gmPin, gameType });
+  if (result.error) {
+    return res.status(400).json({ error: result.error });
+  }
+  res.json({
+    code: result.room.code,
+    gmToken: result.gmToken,
+    gmPin: result.room.gm.pin,
+    gmName: result.room.gm.name,
+  });
+});
+
+function broadcastRoomState(room) {
+  if (!room) return;
+  if (room.gm.socketId) {
+    io.to(room.gm.socketId).emit('room:state', gm.serializeRoomForGM(room));
+  }
+  for (const player of room.players) {
+    if (player.socketId) {
+      io.to(player.socketId).emit('room:state', gm.serializeRoomForPlayer(room, player.id));
+    }
+  }
+}
+
+io.on('connection', (socket) => {
+  socket.on('auth:join_gm', (payload, ack) => {
+    const result = gm.joinAsGM(payload || {});
+    if (result.error) {
+      return ack?.({ error: result.error });
+    }
+    const { room, gmToken } = result;
+    room.gm.socketId = socket.id;
+    room.gm.connected = true;
+
+    socket.data = { roomCode: room.code, role: 'gm' };
+    socket.join(`room:${room.code}`);
+
+    ack?.({ ok: true, gmToken, code: room.code });
+    broadcastRoomState(room);
+  });
+
+  socket.on('auth:join_player', (payload, ack) => {
+    const result = gm.joinAsPlayer(payload || {});
+    if (result.error) {
+      return ack?.({ error: result.error });
+    }
+    const { room, player } = result;
+    player.socketId = socket.id;
+    player.connected = true;
+
+    socket.data = { roomCode: room.code, role: 'player', playerId: player.id };
+    socket.join(`room:${room.code}`);
+
+    ack?.({ ok: true, playerToken: player.token, playerId: player.id, code: room.code });
+    broadcastRoomState(room);
+  });
+
+  socket.on('player:toggle_ready', (_, ack) => {
+    const { roomCode, role, playerId } = socket.data || {};
+    if (role !== 'player') return ack?.({ error: 'Chỉ người chơi mới có thể chọn Sẵn sàng.' });
+    const room = gm.getRoom(roomCode);
+    if (!room) return ack?.({ error: 'Phòng không tồn tại.' });
+    if (room.status !== 'lobby') return ack?.({ error: 'Ván đấu đã bắt đầu.' });
+
+    const player = room.players.find((p) => p.id === playerId);
+    if (!player) return ack?.({ error: 'Không tìm thấy người chơi.' });
+
+    player.ready = !player.ready;
+    ack?.({ ok: true, ready: player.ready });
+    broadcastRoomState(room);
+  });
+
+  socket.on('gm:update_settings', ({ roleCounts }, ack) => {
+    const { roomCode, role } = socket.data || {};
+    if (role !== 'gm') return ack?.({ error: 'Chỉ Quản trò mới được chỉnh cài đặt.' });
+    const room = gm.getRoom(roomCode);
+    if (!room) return ack?.({ error: 'Phòng không tồn tại.' });
+
+    const res = gm.updateSettings(room, roleCounts);
+    if (res.error) return ack?.({ error: res.error });
+    ack?.({ ok: true });
+    broadcastRoomState(room);
+  });
+
+  socket.on('gm:start_game', ({ force } = {}, ack) => {
+    const { roomCode, role } = socket.data || {};
+    if (role !== 'gm') return ack?.({ error: 'Chỉ Quản trò mới được bắt đầu ván.' });
+    const room = gm.getRoom(roomCode);
+    if (!room) return ack?.({ error: 'Phòng không tồn tại.' });
+
+    const res = gm.startGame(room, { force: Boolean(force) });
+    if (res.error) return ack?.({ error: res.error });
+    ack?.({ ok: true });
+    broadcastRoomState(room);
+  });
+
+  socket.on('gm:toggle_alive', ({ playerId }, ack) => {
+    const { roomCode, role } = socket.data || {};
+    if (role !== 'gm') return ack?.({ error: 'Chỉ Quản trò mới có quyền này.' });
+    const room = gm.getRoom(roomCode);
+    if (!room) return ack?.({ error: 'Phòng không tồn tại.' });
+
+    const res = gm.toggleAlive(room, playerId);
+    if (res.error) return ack?.({ error: res.error });
+    ack?.({ ok: true });
+    broadcastRoomState(room);
+  });
+
+  socket.on('gm:next_phase', (_, ack) => {
+    const { roomCode, role } = socket.data || {};
+    if (role !== 'gm') return ack?.({ error: 'Chỉ Quản trò mới có quyền này.' });
+    const room = gm.getRoom(roomCode);
+    if (!room) return ack?.({ error: 'Phòng không tồn tại.' });
+
+    const res = gm.nextPhase(room);
+    if (res.error) return ack?.({ error: res.error });
+    ack?.({ ok: true });
+    broadcastRoomState(room);
+  });
+
+  socket.on('gm:reset_lobby', (_, ack) => {
+    const { roomCode, role } = socket.data || {};
+    if (role !== 'gm') return ack?.({ error: 'Chỉ Quản trò mới có quyền này.' });
+    const room = gm.getRoom(roomCode);
+    if (!room) return ack?.({ error: 'Phòng không tồn tại.' });
+
+    gm.resetToLobby(room);
+    ack?.({ ok: true });
+    broadcastRoomState(room);
+  });
+
+  socket.on('gm:kick_player', ({ playerId }, ack) => {
+    const { roomCode, role } = socket.data || {};
+    if (role !== 'gm') return ack?.({ error: 'Chỉ Quản trò mới có quyền này.' });
+    const room = gm.getRoom(roomCode);
+    if (!room) return ack?.({ error: 'Phòng không tồn tại.' });
+
+    const player = room.players.find((p) => p.id === playerId);
+    const targetSocketId = player?.socketId;
+
+    const res = gm.kickPlayer(room, playerId);
+    if (res.error) return ack?.({ error: res.error });
+
+    if (targetSocketId) {
+      io.to(targetSocketId).emit('room:kicked', { reason: 'Quản trò đã mời bạn ra khỏi phòng.' });
+    }
+    ack?.({ ok: true });
+    broadcastRoomState(room);
+  });
+
+  socket.on('disconnect', () => {
+    const { roomCode, role, playerId } = socket.data || {};
+    const room = gm.getRoom(roomCode);
+    if (!room) return;
+
+    if (role === 'gm' && room.gm.socketId === socket.id) {
+      room.gm.connected = false;
+      room.gm.socketId = null;
+      broadcastRoomState(room);
+    } else if (role === 'player') {
+      const player = room.players.find((p) => p.id === playerId);
+      if (player && player.socketId === socket.id) {
+        player.connected = false;
+        player.socketId = null;
+        broadcastRoomState(room);
+      }
+    }
+  });
+});
+
+// Fallback về index.html cho các đường dẫn phòng
+app.get('/{*splat}', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`Boardgame Hub server đang chạy tại http://localhost:${PORT}`);
+});

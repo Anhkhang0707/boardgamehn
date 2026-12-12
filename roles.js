@@ -1,0 +1,125 @@
+// Định nghĩa các vai trò trong game Ma Sói (Werewolf)
+const ROLES = {
+  werewolf: {
+    id: 'werewolf',
+    name: 'Ma Sói',
+    faction: 'werewolf',
+    factionLabel: 'Phe Ma Sói',
+    icon: '🐺',
+    summary: 'Mỗi đêm thức dậy cùng đồng bọn để chọn 1 nạn nhân.',
+    nightOrder: 2,
+  },
+  alpha_wolf: {
+    id: 'alpha_wolf',
+    name: 'Sói Trùm',
+    faction: 'werewolf',
+    factionLabel: 'Phe Ma Sói',
+    icon: '🩸',
+    summary: 'Thủ lĩnh bầy sói. Có thể hóa sói nạn nhân hoặc dẫn dắt cuộc săn (theo luật quản trò).',
+    nightOrder: 2,
+  },
+  villager: {
+    id: 'villager',
+    name: 'Dân Làng',
+    faction: 'village',
+    factionLabel: 'Phe Dân Làng',
+    icon: '🌾',
+    summary: 'Không có năng lực đặc biệt ban đêm. Ban ngày thảo luận và bỏ phiếu tìm Ma Sói.',
+    nightOrder: 99,
+  },
+  seer: {
+    id: 'seer',
+    name: 'Tiên Tri',
+    faction: 'village',
+    factionLabel: 'Phe Dân Làng',
+    icon: '🔮',
+    summary: 'Mỗi đêm được soi 1 người chơi để biết họ thuộc phe Sói hay phe Dân.',
+    nightOrder: 3,
+  },
+  guard: {
+    id: 'guard',
+    name: 'Bảo Vệ',
+    faction: 'village',
+    factionLabel: 'Phe Dân Làng',
+    icon: '🛡️',
+    summary: 'Mỗi đêm chọn 1 người để bảo vệ khỏi nanh vuốt Ma Sói (không bảo vệ trùng 2 đêm liên tiếp).',
+    nightOrder: 1,
+  },
+  witch: {
+    id: 'witch',
+    name: 'Phù Thủy',
+    faction: 'village',
+    factionLabel: 'Phe Dân Làng',
+    icon: '🧪',
+    summary: 'Sở hữu 1 bình thuốc cứu và 1 bình thuốc độc, mỗi loại chỉ dùng 1 lần trong cả ván.',
+    nightOrder: 4,
+  },
+  hunter: {
+    id: 'hunter',
+    name: 'Thợ Săn',
+    faction: 'village',
+    factionLabel: 'Phe Dân Làng',
+    icon: '🏹',
+    summary: 'Khi bị giết hoặc bị treo cổ, có quyền kéo theo 1 người chơi khác chết cùng.',
+    nightOrder: 99,
+  },
+  cupid: {
+    id: 'cupid',
+    name: 'Cupid',
+    faction: 'village',
+    factionLabel: 'Phe Dân Làng',
+    icon: '💘',
+    summary: 'Đêm đầu tiên ghép đôi 2 người chơi thành Tình Nhân. Nếu 1 người chết, người kia chết theo.',
+    nightOrder: 0,
+  },
+  elder: {
+    id: 'elder',
+    name: 'Già Làng',
+    faction: 'village',
+    factionLabel: 'Phe Dân Làng',
+    icon: '📜',
+    summary: 'Cần 2 lần bị Sói cắn mới chết. Nếu bị Dân làng treo cổ, cả làng mất năng lực.',
+    nightOrder: 99,
+  },
+};
+
+const DEFAULT_ROLE_COUNTS = {
+  werewolf: 2,
+  alpha_wolf: 0,
+  seer: 1,
+  guard: 1,
+  witch: 1,
+  hunter: 0,
+  cupid: 0,
+  elder: 0,
+  villager: 3,
+};
+
+const PRESETS = [
+  {
+    id: 'p6',
+    label: '6 người (Cơ bản)',
+    total: 6,
+    counts: { werewolf: 2, alpha_wolf: 0, seer: 1, guard: 1, witch: 0, hunter: 0, cupid: 0, elder: 0, villager: 2 },
+  },
+  {
+    id: 'p8',
+    label: '8 người (Tiêu chuẩn)',
+    total: 8,
+    counts: { werewolf: 2, alpha_wolf: 0, seer: 1, guard: 1, witch: 1, hunter: 0, cupid: 0, elder: 0, villager: 3 },
+  },
+  {
+    id: 'p10',
+    label: '10 người (Mở rộng)',
+    total: 10,
+    counts: { werewolf: 2, alpha_wolf: 1, seer: 1, guard: 1, witch: 1, hunter: 1, cupid: 0, elder: 0, villager: 3 },
+  },
+  {
+    id: 'p12',
+    label: '12 người (Đầy đủ)',
+    total: 12,
+    counts: { werewolf: 3, alpha_wolf: 1, seer: 1, guard: 1, witch: 1, hunter: 1, cupid: 1, elder: 0, villager: 3 },
+  },
+];
+
+module.exports = { ROLES, DEFAULT_ROLE_COUNTS, PRESETS };

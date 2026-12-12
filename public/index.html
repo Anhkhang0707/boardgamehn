@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nguyệt Hội Boardgame — Ma Sói</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- MÀN HÌNH 1: SẢNH CHÍNH -->
+  <main id="screen-home" class="screen active">
+    <header class="site-header">
+      <div class="brand">
+        <span class="brand-moon" aria-hidden="true"></span>
+        <div>
+          <span class="brand-name">Nguyệt Hội</span>
+          <span class="brand-sub">Sảnh Boardgame Trực Tuyến</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="hero-copy">
+        <h1>Đêm nay, ai là Ma Sói?</h1>
+        <p>
+          Tạo phòng trong vài giây, mời bạn bè vào bằng tên hiển thị mà không cần tài khoản hay Gmail.
+          Phân vai tự động, bảo mật thẻ bài và bảng điều hành riêng cho Quản trò.
+        </p>
+      </div>
+
+      <div class="game-shelf" aria-label="Danh sách trò chơi">
+        <article class="game-tile active-game">
+          <div class="game-tile-head">
+            <span class="game-icon">🐺</span>
+            <span class="badge badge-live">Đang mở</span>
+          </div>
+          <h2>Ma Sói (Werewolf)</h2>
+          <p>6–30 người chơi • Phân vai bí mật • Bảng Quản trò</p>
+        </article>
+        <article class="game-tile coming-soon">
+          <div class="game-tile-head">
+            <span class="game-icon">⚔️</span>
+            <span class="badge badge-soon">Sắp ra mắt</span>
+          </div>
+          <h2>Avalon</h2>
+          <p>Suy luận phe phái • Nhiệm vụ</p>
+        </article>
+        <article class="game-tile coming-soon">
+          <div class="game-tile-head">
+            <span class="game-icon">🃏</span>
+            <span class="badge badge-soon">Sắp ra mắt</span>
+          </div>
+          <h2>Codenames</h2>
+          <p>Đoán từ đồng đội • 2 đội trưởng</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="entry-grid">
+      <!-- Khối Người chơi -->
+      <div class="panel entry-panel">
+        <div class="panel-header">
+          <h2>Tham gia với tư cách Người chơi</h2>
+          <p>Chỉ cần nhập tên của bạn và mã phòng Ma Sói.</p>
+        </div>
+        <form id="form-join-player" class="stack-form">
+          <label class="field">
+            <span>Tên hiển thị của bạn</span>
+            <input
+              type="text"
+              id="player-name"
+              placeholder="Ví dụ: Minh Anh, Tuấn..."
+              maxlength="24"
+              required
+              autocomplete="nickname"
+            />
+          </label>
+          <label class="field">
+            <span>Mã phòng</span>
+            <input
+              type="text"
+              id="player-room-code"
+              placeholder="Ví dụ: WOLF84"
+              maxlength="8"
+              required
+              class="uppercase-input"
+            />
+          </label>
+          <button type="submit" class="btn btn-primary btn-lg">Vào phòng Ma Sói</button>
+        </form>
+      </div>
+
+      <!-- Khối Quản trò -->
+      <div class="panel entry-panel gm-entry-panel">
+        <div class="panel-header">
+          <h2>Đăng nhập / Tạo phòng Quản trò</h2>
+          <p>Quản trò cài đặt vai trò, bắt đầu ván và biết toàn bộ danh sách phân vai.</p>
+        </div>
+
+        <div class="segmented" role="tablist">
+          <button type="button" class="seg-btn active" data-gm-tab="create">Tạo phòng mới</button>
+          <button type="button" class="seg-btn" data-gm-tab="login">Đăng nhập phòng cũ</button>
+        </div>
+
+        <form id="form-create-gm" class="stack-form">
+          <label class="field">
+            <span>Tên Quản trò</span>
+            <input
+              type="text"
+              id="gm-create-name"
+              placeholder="Ví dụ: Quản trò Đức"
+              maxlength="24"
+              required
+            />
+          </label>
+          <label class="field">
+            <span>Mã PIN Quản trò (tùy chọn, dùng để đăng nhập lại)</span>
+            <input
+              type="text"
+              id="gm-create-pin"
+              placeholder="Để trống để tự tạo 4 số ngẫu nhiên"
+              maxlength="12"
+            />
+          </label>
+          <button type="submit" class="btn btn-gold btn-lg">Tạo phòng &amp; Làm Quản trò</button>
+        </form>
+
+        <form id="form-login-gm" class="stack-form hidden">
+          <label class="field">
+            <span>Mã phòng</span>
+            <input
+              type="text"
+              id="gm-login-code"
+              placeholder="Nhập mã phòng 6 ký tự"
+              maxlength="8"
+              required
+              class="uppercase-input"
+            />
+          </label>
+          <label class="field">
+            <span>Mã PIN Quản trò</span>
+            <input
+              type="password"
+              id="gm-login-pin"
+              placeholder="Nhập mã PIN của phòng"
+              maxlength="12"
+              required
+            />
+          </label>
+          <button type="submit" class="btn btn-gold btn-lg">Đăng nhập Quản trò</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- MÀN HÌNH 2: PHÒNG QUẢN TRÒ -->
+  <main id="screen-gm" class="screen">
+    <header class="room-topbar">
+      <div class="room-topbar-left">
+        <span class="role-pill pill-gm">Quản trò</span>
+        <div class="room-code-box" id="gm-copy-invite" title="Bấm để sao chép link mời người chơi">
+          <span class="room-code-label">Mã phòng</span>
+          <strong id="gm-room-code">------</strong>
+          <span class="copy-hint">Sao chép link mời</span>
+        </div>
+        <div class="pin-box">
+          <span class="room-code-label">PIN Quản trò</span>
+          <strong id="gm-room-pin">****</strong>
+          <button type="button" id="btn-toggle-pin" class="btn-icon-text">Hiện</button>
+        </div>
+      </div>
+      <div class="room-topbar-right">
+        <span id="gm-display-name" class="user-badge"></span>
+        <button type="button" id="gm-leave-btn" class="btn btn-ghost">Thoát</button>
+      </div>
+    </header>
+
+    <!-- Trạng thái Phòng chờ (Lobby) của Quản trò -->
+    <section id="gm-lobby-section" class="gm-grid">
+      <div class="panel">
+        <div class="panel-header-row">
+          <div>
+            <h2>Cài đặt bộ vai trò</h2>
+            <p>Chọn số lượng từng vai trò trước khi bắt đầu.</p>
+          </div>
+          <button type="button" id="btn-auto-balance" class="btn btn-secondary btn-sm">
+            Cân bằng theo số người
+          </button>
+        </div>
+
+        <div class="presets-row" id="presets-row"></div>
+
+        <div id="role-config-list" class="role-config-list"></div>
+
+        <div class="gm-start-bar">
+          <div class="balance-summary">
+            <div>
+              <span>Vai trò đã chọn:</span>
+              <strong id="gm-total-roles">0</strong>
+            </div>
+            <div>
+              <span>Người chơi trong phòng:</span>
+              <strong id="gm-total-players">0</strong>
+            </div>
+            <div>
+              <span>Đã sẵn sàng:</span>
+              <strong id="gm-ready-count">0/0</strong>
+            </div>
+          </div>
+          <div class="start-actions">
+            <button type="button" id="btn-start-game" class="btn btn-primary btn-lg">
+              Bắt đầu &amp; Phân vai tự động
+            </button>
+            <button type="button" id="btn-force-start" class="btn btn-ghost btn-sm" title="Bỏ qua trạng thái chưa sẵn sàng">
+              Ép bắt đầu ngay
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Người chơi trong phòng (<span id="gm-lobby-player-count">0</span>)</h2>
+          <p>Chia sẻ mã phòng hoặc link mời để người chơi đăng ký tên và chọn Sẵn sàng.</p>
+        </div>
+        <ul id="gm-lobby-player-list" class="player-list"></ul>
+      </div>
+    </section>
+
+    <!-- Trạng thái Đang chơi (Playing) của Quản trò -->
+    <section id="gm-playing-section" class="hidden">
+      <div class="panel gm-control-bar">
+        <div class="phase-indicator">
+          <span id="gm-phase-badge" class="phase-badge night">🌙 Đêm 1</span>
+          <div class="faction-stats" id="gm-faction-stats"></div>
+        </div>
+        <div class="gm-control-actions">
+          <button type="button" id="btn-next-phase" class="btn btn-gold">Chuyển sang Ngày 1</button>
+          <button type="button" id="btn-toggle-hide-roles" class="btn btn-secondary">Ẩn vai trò</button>
+          <button type="button" id="btn-reset-lobby" class="btn btn-ghost">Ván mới (Về phòng chờ)</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header-row">
+          <div>
+            <h2>Bảng phân vai bí mật (Chỉ Quản trò thấy)</h2>
+            <p>Theo dõi tên người chơi, vai trò được chia và cập nhật trạng thái sống/chết.</p>
+          </div>
+          <div class="filter-tabs" id="gm-role-filters">
+            <button type="button" class="filter-btn active" data-filter="all">Tất cả</button>
+            <button type="button" class="filter-btn" data-filter="werewolf">Phe Sói</button>
+            <button type="button" class="filter-btn" data-filter="village">Phe Dân</button>
+            <button type="button" class="filter-btn" data-filter="dead">Đã chết</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="gm-table">
+            <thead>
+              <tr>
+                <th>Người chơi</th>
+                <th>Vai trò</th>
+                <th>Phe</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="gm-playing-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MÀN HÌNH 3: PHÒNG NGƯỜI CHƠI -->
+  <main id="screen-player" class="screen">
+    <header class="room-topbar">
+      <div class="room-topbar-left">
+        <span class="role-pill pill-player">Người chơi</span>
+        <div class="room-code-box static">
+          <span class="room-code-label">Phòng</span>
+          <strong id="player-room-display">------</strong>
+        </div>
+        <span class="gm-status-text">Quản trò: <strong id="player-gm-name">--</strong></span>
+      </div>
+      <div class="room-topbar-right">
+        <span id="player-display-name" class="user-badge"></span>
+        <button type="button" id="player-leave-btn" class="btn btn-ghost">Thoát</button>
+      </div>
+    </header>
+
+    <!-- Trạng thái Phòng chờ của Người chơi -->
+    <section id="player-lobby-section" class="player-lobby-grid">
+      <div class="panel ready-panel">
+        <h2>Chuẩn bị vào làng</h2>
+        <p id="player-lobby-hint">
+          Khi Quản trò cài đặt xong bộ vai trò và mọi người đã sẵn sàng, ván đấu sẽ bắt đầu.
+        </p>
+        <button type="button" id="btn-toggle-ready" class="btn btn-primary btn-xl">
+          Sẵn sàng
+        </button>
+        <div class="deck-preview">
+          <h3>Cài đặt vai trò hiện tại (<span id="player-total-roles">0</span> thẻ)</h3>
+          <div id="player-deck-chips" class="deck-chips"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Người chơi trong phòng (<span id="player-lobby-count">0</span>)</h2>
+        </div>
+        <ul id="player-lobby-list" class="player-list"></ul>
+      </div>
+    </section>
+
+    <!-- Trạng thái Đang chơi của Người chơi -->
+    <section id="player-playing-section" class="hidden player-playing-grid">
+      <div class="panel card-stage">
+        <div class="player-phase-row">
+          <span id="player-phase-badge" class="phase-badge night">🌙 Đêm 1</span>
+          <span id="player-alive-badge" class="status-pill alive">Còn sống</span>
+        </div>
+
+        <p class="card-instruction">Chạm vào thẻ bài để lật xem hoặc úp lại giữ bí mật</p>
+
+        <button type="button" id="secret-role-card" class="role-card" aria-pressed="false">
+          <div class="role-card-inner">
+            <div class="role-card-face role-card-back">
+              <div class="card-moon"></div>
+              <span class="card-back-title">Thẻ Bí Mật</span>
+              <span class="card-back-sub">Chạm để lật vai trò của bạn</span>
+            </div>
+            <div class="role-card-face role-card-front" id="role-card-front">
+              <span class="role-card-faction" id="card-faction">--</span>
+              <div class="role-card-icon" id="card-icon">🐺</div>
+              <h2 class="role-card-name" id="card-name">--</h2>
+              <p class="role-card-summary" id="card-summary">--</p>
+            </div>
+          </div>
+        </button>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Dân làng trong ván (<span id="player-playing-count">0</span>)</h2>
+          <p>Vai trò của người chơi khác được giữ bí mật.</p>
+        </div>
+        <ul id="player-playing-list" class="player-list"></ul>
+      </div>
+    </section>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
