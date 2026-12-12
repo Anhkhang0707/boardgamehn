@@ -1,6 +1,6 @@
 const socket = io();
 
-const STORAGE_KEY = 'nguyet_hoi_session_v1';
+const STORAGE_KEY = 'boardgamehn_session_v1';
 
 let meta = { roles: {}, presets: [] };
 let currentState = null;

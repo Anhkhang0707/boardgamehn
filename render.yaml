@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: nguyet-hoi-boardgame
+    name: boardgamehn
     runtime: node
     plan: free
     buildCommand: npm install
